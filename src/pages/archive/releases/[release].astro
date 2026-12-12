@@ -1,0 +1,6 @@
+---
+import ArchiveRelease from '../../../components/ArchiveRelease.astro';
+import { archive } from '../../../lib/archive';
+export const getStaticPaths = () => archive.releases.map((release) => ({ params: { release: release.id }, props: { release } }));
+---
+<ArchiveRelease locale="ko" {...Astro.props} />

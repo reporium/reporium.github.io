@@ -1,0 +1,64 @@
+---
+import type { Repository } from '../lib/catalog';
+import { catalogHighlights, catalogSummary } from '../lib/catalog-summary';
+import { messages, number, repositoryPath, type Locale } from '../lib/i18n';
+import { normalizeSearch } from '../lib/search';
+
+interface Props {
+  locale: Locale;
+  repositories: readonly Repository[];
+}
+
+const { locale, repositories } = Astro.props;
+const t = messages[locale];
+const labels = { features: t.analysisFeatures, architecture: t.analysisArchitecture };
+const reports = repositories.flatMap((repository) => {
+  const overview = repository.analysis ?? repository.overview;
+  if (!overview) return [];
+  const summary = catalogSummary(repository, locale) ?? overview.summary[locale];
+  const reference = `${repository.owner}/${repository.name}`;
+  return [{
+    repository,
+    summary,
+    reference,
+    highlights: catalogHighlights(repository.analysis, locale, summary),
+    keywords: normalizeSearch([
+      reference, repository.language, repository.license, ...repository.topics,
+      ...(['ko', 'en'] as const).flatMap(language => [
+        catalogSummary(repository, language),
+        repository.analysis?.features?.[language],
+        repository.analysis?.architecture?.[language],
+      ]),
+    ].filter(Boolean).join(' ')),
+  }];
+});
+reports.sort((left, right) =>
+  right.repository.stars - left.repository.stars || left.reference.localeCompare(right.reference, 'en'));
+---
+{reports.length > 0 && (
+  <div class="analysis-grid">
+    {reports.map(({ repository, summary, highlights, keywords }) => (
+      <article class="analysis-card" data-analysis-card data-search={keywords}>
+        <h2 class="analysis-card-heading">
+          <a class="analysis-title-link" href={`${repositoryPath(locale, repository.owner, repository.name)}#analysis-heading`}>
+            <span class="analysis-card-owner">{repository.owner}/</span>{repository.name}
+          </a>
+        </h2>
+        <p class="analysis-card-summary">{summary}</p>
+        {highlights.length > 0 && (
+          <dl class="analysis-card-highlights">
+            {highlights.map(({ field, text }) => <div><dt>{labels[field]}</dt><dd>{text}</dd></div>)}
+          </dl>
+        )}
+        <div class="analysis-card-meta">
+          {repository.language && <span class="repo-language">{repository.language}</span>}
+          <span class="analysis-stars">
+            <span aria-hidden="true">✦</span>
+            <span class="visually-hidden">{t.stars}</span>
+            {number(repository.stars, locale)}
+          </span>
+        </div>
+      </article>
+    ))}
+  </div>
+)}

@@ -1,0 +1,62 @@
+---
+import Site from '../layouts/Site.astro';
+import RepositoryRouteLink from './RepositoryRouteLink.astro';
+import { type SavedRelease } from '../lib/archive';
+import { archiveMessages } from '../lib/archive-messages';
+import { githubUrl } from '../lib/catalog';
+import { catalogSummary } from '../lib/catalog-summary';
+import { dateTime, localizedPath, number, type Locale } from '../lib/i18n';
+import { messages } from '../lib/i18n';
+import '../styles/archive.css';
+interface Props { locale: Locale; release: SavedRelease }
+const { locale, release } = Astro.props;
+const t = archiveMessages[locale];
+const labels = messages[locale];
+const periods = [ ['daily', labels.trendingToday], ['weekly', labels.trendingWeekly], ['monthly', labels.trendingMonthly] ] as const;
+const entries = new Map(release.catalog.repositories.map((repository) => [repository.id, repository]));
+function target(id: string) {
+  return localizedPath(locale, `/archive/releases/${release.id}/repositories/${id}/`);
+}
+---
+<Site locale={locale} title={`${t.snapshot} · ${dateTime(release.generatedAt, locale)}`} description={t.description} path={`/archive/releases/${release.id}/`}>
+  <article class="container content-page archive-page">
+    <a class="section-meta archive-back" href={localizedPath(locale, '/archive/#saved-releases')}>← {t.archive}</a>
+    <header class="archive-heading archive-release-heading">
+      <div>
+        <h1>{t.snapshot}</h1>
+        <p class="muted"><time datetime={release.generatedAt}>{dateTime(release.generatedAt, locale)}</time> · {number(release.count, locale)}{release.count === 1 ? t.countOne : t.count}</p>
+      </div>
+      <a class="button" href={`/archive/data/${release.id}.json`} download>{t.download} <span aria-hidden="true">↓</span></a>
+    </header>
+    <div class="archive-ranking-grid">
+      {periods.map(([period, label]) => {
+        const snapshot = release.catalog.trending?.[period];
+        return snapshot && <section class="archive-card"><h2>{label}</h2><p class="section-meta"><time datetime={snapshot.observedAt}>{dateTime(snapshot.observedAt, locale)}</time></p><ol class="archive-ranks">
+          {snapshot.entries.map((entry) => {
+            const repository = entries.get(entry.id);
+            const identity = repository ?? (entry.owner && entry.name ? { owner: entry.owner, name: entry.name } : null);
+            if (!identity) return null;
+            const href = repository ? target(entry.id) : githubUrl(identity);
+            return <li value={entry.position}><RepositoryRouteLink href={href}>{identity.owner}/{identity.name}</RepositoryRouteLink>{entry.stars != null && <span>+{number(entry.stars, locale)} ★</span>}</li>;
+          })}
+        </ol></section>;
+      })}
+    </div>
+    <section class="archive-release-repositories" aria-labelledby="release-repositories">
+      <h2 id="release-repositories">{t.list}</h2>
+      <div class="archive-grid">
+        {release.catalog.repositories.map((row) => {
+          const summary = catalogSummary(row, locale);
+          return <article class="archive-card">
+            <h3><a href={target(row.id)}><span>{row.owner}/</span>{row.name}</a></h3>
+            {summary && <p class="archive-summary">{summary}</p>}
+            <dl class="archive-metrics">
+              <div><dt>{labels.stars}</dt><dd>{number(row.stars, locale)}</dd></div>
+              <div><dt>{labels.forks}</dt><dd>{number(row.forks, locale)}</dd></div>
+            </dl>
+          </article>;
+        })}
+      </div>
+    </section>
+  </article>
+</Site>

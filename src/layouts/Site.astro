@@ -1,0 +1,105 @@
+---
+import '../styles/global.css';
+import NewTabLink from '../components/NewTabLink.astro';
+import { localeName, localizedPath, messages, otherLocale, type Locale } from '../lib/i18n';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  path?: string;
+  noIndex?: boolean;
+}
+const { locale, title, description, path = '/', noIndex = false } = Astro.props;
+const t = messages[locale];
+const alternate = otherLocale(locale);
+const canonical = new URL(localizedPath(locale, path), Astro.site);
+const isTrending = !noIndex && ['/', '/weekly/', '/monthly/'].includes(path);
+const isCatalog = path === '/repositories/';
+---
+<!doctype html>
+<html lang={locale} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <title>{title} · reporium</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    {noIndex ? <meta name="robots" content="noindex" /> : <>
+      <link rel="canonical" href={canonical} />
+      <link rel="alternate" hreflang="ko" href={new URL(localizedPath('ko', path), Astro.site)} />
+      <link rel="alternate" hreflang="en" href={new URL(localizedPath('en', path), Astro.site)} />
+      <link rel="alternate" hreflang="x-default" href={new URL(path, Astro.site)} />
+    </>}
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem('reporium-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {
+        // The default night theme also works when storage is unavailable.
+      }
+    </script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <a class="skip-link" href="#main">{t.skip}</a>
+      <span id="new-tab-description" hidden>{t.opensInNewTab}</span>
+      <header class="site-header">
+        <div class="container header-inner">
+          <a class="wordmark" href={localizedPath(locale)} aria-label="reporium">
+            <img class="brand-mark" src="/mark.svg" alt="" width="36" height="36" />reporium
+          </a>
+          <nav class="site-nav" aria-label={t.nav}>
+            <a class="nav-link" href={localizedPath(locale)} data-catalog-destination aria-current={isTrending ? (path === '/' ? 'page' : 'true') : undefined}>
+              <svg class="nav-symbol" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m3 14 5-8 5 4 4-6"/><g fill="currentColor" stroke="none"><circle cx="3" cy="14" r="1.7"/><circle cx="8" cy="6" r="1.7"/><circle cx="13" cy="10" r="1.7"/><circle cx="17" cy="4" r="1.7"/></g></svg>
+              {t.trendingNav}
+            </a>
+            <a class="nav-link" href={localizedPath(locale, '/repositories/')} data-catalog-destination aria-current={isCatalog ? 'page' : path.startsWith('/repositories/') ? 'true' : undefined}>
+              <svg class="nav-symbol" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m2.7 7 7.3-4 7.3 4-7.3 4zM3 10.4l7 3.8 7-3.8M3 13.7l7 3.8 7-3.8" stroke-linejoin="round"/></svg>
+              {t.title}
+            </a>
+            <a class="nav-link" href={localizedPath(locale, '/archive/')} aria-current={path === '/archive/' ? 'page' : path.startsWith('/archive/') ? 'true' : undefined}>
+              <svg class="nav-symbol" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="M2.3 3.5h15.4v3.2H2.3zM3.6 6.7v9.7h12.8V6.7M7.7 9.5h4.6"/></svg>
+              {t.archiveNav}
+            </a>
+          </nav>
+          <div class="header-actions">
+            <a class="language-link" lang={alternate} hreflang={alternate} data-language-switch href={localizedPath(alternate, noIndex ? '/' : path)}>
+              <svg class="utility-symbol" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="10" cy="10" r="7.2"/><ellipse cx="10" cy="10" rx="3.1" ry="7.2"/><path d="M3 10h14"/></svg>
+              {localeName[alternate]}
+            </a>
+            <button hidden type="button" class="theme-toggle" aria-label={t.toggleTheme} title={t.toggleTheme} aria-pressed="true">
+              <svg class="utility-symbol" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="6.9"/><path d="M10 3.1a6.9 6.9 0 1 1 0 13.8Z" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+      <main id="main" tabindex="-1">
+        <slot />
+      </main>
+      <footer class="site-footer">
+        <div class="container footer-inner">
+          <a class="footer-home" href={localizedPath(locale)}><img src="/mark.svg" alt="" width="22" height="22" />reporium</a>
+          <span class="footer-rule" aria-hidden="true"></span>
+          <a class="footer-link" href={localizedPath(locale, '/analysis/')}>{t.analysisDirectoryTitle}</a>
+          <a class="footer-link" href={localizedPath(locale, '/archive/')}>{t.archiveNav}</a>
+          <NewTabLink class="footer-link" href="https://github.com/reporium/reporium.github.io">GitHub <span aria-hidden="true">↗</span></NewTabLink>
+        </div>
+      </footer>
+    </div>
+    <script src="../scripts/theme.ts"></script>
+    <script>
+      const languageSwitch = document.querySelector<HTMLAnchorElement>('[data-language-switch]');
+      if (languageSwitch) {
+        const preserveSection = () => {
+          const target = new URL(languageSwitch.href);
+          target.hash = location.hash;
+          languageSwitch.href = target.href;
+        };
+        preserveSection();
+        window.addEventListener('hashchange', preserveSection);
+      }
+    </script>
+  </body>
+</html>

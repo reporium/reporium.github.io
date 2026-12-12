@@ -1,0 +1,9 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends Omit<HTMLAttributes<'a'>, 'target' | 'rel' | 'aria-describedby'> {
+  href: string;
+}
+const attributes = Astro.props;
+---
+<a {...attributes} target="_blank" rel="noopener noreferrer" aria-describedby="new-tab-description"><slot /></a>

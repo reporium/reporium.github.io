@@ -1,0 +1,85 @@
+name: Verify and publish GitHub Pages
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      pages-artifact: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - name: Build the public snapshot
+        run: npm run build
+        env:
+          REPORIUM_CATALOG_PATH: ${{ github.workspace }}/data/catalog.json
+          REPORIUM_ARCHIVE_DIR: ${{ github.workspace }}/data/archive
+      - run: npm run verify:site
+      - name: Upload verified Pages artifact
+        id: upload
+        if: >-
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          github.repository == 'reporium/reporium.github.io' &&
+          github.ref == 'refs/heads/main' &&
+          vars.REPORIUM_WRITES_ENABLED == 'true' &&
+          vars.REPORIUM_PAGES_PUBLISH_ENABLED == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: >-
+      needs.build.outputs.pages-artifact != '' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.repository == 'reporium/reporium.github.io' &&
+      github.ref == 'refs/heads/main' &&
+      vars.REPORIUM_WRITES_ENABLED == 'true' &&
+      vars.REPORIUM_PAGES_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Require the current main revision
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          main_ref=$(git ls-remote --exit-code https://github.com/reporium/reporium.github.io.git refs/heads/main)
+          read -r main_sha _ <<< "$main_ref"
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            printf '%s\n' 'The selected revision is no longer the main branch tip.' >&2
+            exit 1
+          fi
+      - name: Deploy to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          timeout: '540000'

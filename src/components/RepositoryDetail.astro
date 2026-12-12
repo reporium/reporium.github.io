@@ -1,0 +1,126 @@
+---
+import Site from '../layouts/Site.astro';
+import '../styles/observations.css';
+import RepositoryAnalysis from './RepositoryAnalysis.astro';
+import FileGraphDiagram from './FileGraphDiagram.astro';
+import RepositoryHistory from './RepositoryHistory.astro';
+import RepositoryLinks from './RepositoryLinks.astro';
+import { githubUrl, netStarGrowth, type Repository, type Ranking } from '../lib/catalog';
+import { dateTime, localizedPath, messages, number, repositoryPath, windowLabel, type Locale } from '../lib/i18n';
+import { catalog } from '../lib/publication';
+import { archive, archivePath } from '../lib/archive';
+import { archiveMessages } from '../lib/archive-messages';
+import '../styles/archive.css';
+import { classifyRepository, topicGroups } from '../lib/taxonomy';
+
+interface Props {
+  locale: Locale;
+  repository: Repository;
+  archivedAt?: string;
+  archiveHash?: string;
+  ranking?: Ranking | null;
+  archiveRelease?: string;
+}
+const { locale, repository, archivedAt, archiveHash, archiveRelease } = Astro.props;
+const saved = archive.repositories.find((entry) => entry.id === repository.id);
+const current = archivedAt && catalog.repositories.find((entry) => entry.id === repository.id);
+const savedText = archiveMessages[locale];
+const t = messages[locale];
+const { owner, name, description, license, language, stars, forks, observedAt, analysis, overview, topics } = repository;
+const title = `${owner}/${name}`;
+const descriptionText = description?.[locale];
+const path = archiveRelease ? `/archive/releases/${archiveRelease}/repositories/${repository.id}/` : archiveHash ? archivePath('ko', repository.id, archiveHash) : repositoryPath('ko', owner, name);
+const repositoryUrl = githubUrl(repository);
+const categoryIds = new Set(classifyRepository(repository));
+const categories = topicGroups.filter((group) => categoryIds.has(group.id));
+const catalogPath = localizedPath(locale, '/repositories/');
+const returnPath = archiveRelease ? localizedPath(locale, `/archive/releases/${archiveRelease}/`)
+  : archivedAt ? localizedPath(locale, '/archive/#saved-repositories') : catalogPath;
+const returnLabel = archiveRelease ? savedText.releaseBack : archivedAt ? savedText.archive : t.explore;
+function topicLink(category: string, subcategory?: string) {
+  const query = new URLSearchParams({ category });
+  if (subcategory) query.set('subcategory', subcategory);
+  return `${catalogPath}?${query}`;
+}
+const ranking = Astro.props.ranking === undefined ? catalog.ranking : Astro.props.ranking;
+const { windowHours, baselineToleranceHours } = ranking ?? catalog.ranking;
+const growth = ranking === null ? null : netStarGrowth(repository, windowHours, baselineToleranceHours);
+---
+<Site locale={locale} title={title} description={analysis?.summary[locale] ?? overview?.summary[locale] ?? descriptionText ?? title} path={path}>
+  <article class="container content-page repository-detail observation-record">
+    <a class="section-meta detail-back" href={returnPath}>← {returnLabel}</a>
+    {archivedAt && <aside class="saved-notice">
+      <p>{savedText.historical} <time datetime={archivedAt}>{dateTime(archivedAt, locale)}</time></p>
+      {current && <div class="saved-notice-links">
+        <a data-current-repository href={repositoryPath(locale, current.owner, current.name)}>{savedText.current} →</a>
+      </div>}
+    </aside>}
+    <div class="observation-profile">
+      <header class="detail-header">
+        <div class="detail-identity">
+          <h1><span class="detail-owner">{owner}/</span>{name}</h1>
+          <div class="detail-tags">
+            <span class="repo-language">{language ?? t.unknownLanguage}</span>
+            <span class="badge">{license ?? t.unknownLicense}</span>
+          </div>
+          {categories.length > 0 && (
+            <nav class="detail-categories" aria-label={t.categories}>
+              {categories.map((group) => (
+                <div>
+                  <a class="detail-category" href={topicLink(group.id)}>{group.label[locale]}</a>
+                  {group.children.filter((child) => categoryIds.has(child.id)).map((child) => (
+                    <a class="detail-subcategory" href={topicLink(group.id, child.id)}>{child.label[locale]}</a>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          )}
+        </div>
+        <div class="detail-utilities">
+          <RepositoryLinks repository={repository} locale={locale} />
+          {topics.length > 0 && <details class="detail-topics">
+            <summary>{t.topic} ({number(topics.length, locale)})</summary>
+            <div class="detail-tags">{topics.map((topic) => <span class="badge">{topic}</span>)}</div>
+          </details>}
+          {saved && <details class="saved-history">
+            <summary>{savedText.versions} ({number(saved.versions.length, locale)})</summary>
+            <ul>{saved.versions.map((version) => (
+              <li>
+                <a href={archivePath(locale, repository.id, version.hash)} aria-current={version.hash === archiveHash ? 'page' : undefined}>
+                  <time datetime={version.publishedAt}>{dateTime(version.publishedAt, locale)}</time>
+                </a>
+              </li>
+            ))}</ul>
+          </details>}
+        </div>
+      </header>
+
+      <dl class="repository-stats detail-metrics">
+        <div class="detail-star-count"><dt>{t.stars}</dt><dd>{number(stars, locale)}</dd></div>
+        <div><dt>{t.forks}</dt><dd>{number(forks, locale)}</dd></div>
+        {growth !== null && (
+          <div class="metric-growth" data-direction={growth > 0 ? 'up' : growth < 0 ? 'down' : 'flat'}>
+            <dt>{t.growth} · {windowLabel(windowHours, locale)}</dt><dd>{number(growth, locale, true)}</dd>
+          </div>
+        )}
+        <div class="detail-observed"><dt>{t.observed}</dt><dd><time datetime={observedAt}>{dateTime(observedAt, locale)}</time></dd></div>
+      </dl>
+    </div>
+
+    <nav class="detail-sections" aria-label={t.sectionNav}>
+      <a href="#analysis-heading">{t.analysis}</a>
+      {(repository.fileGraph || !archivedAt) && <a href="#file-graph-heading">{t.linkedFiles}</a>}
+      <a href="#history-heading">{t.history}</a>
+    </nav>
+    <div class="observation-panels">
+      <RepositoryAnalysis locale={locale} analysis={analysis} overview={overview} description={descriptionText} repositoryUrl={repositoryUrl} />
+      {repository.fileGraph ? <FileGraphDiagram graph={repository.fileGraph} analysis={analysis} locale={locale} repositoryUrl={repositoryUrl} /> : !archivedAt && (
+        <section class="detail-section" aria-labelledby="file-graph-heading">
+          <h2 id="file-graph-heading" tabindex="-1">{t.linkedFiles}</h2>
+          <p>{t.graphPending}</p>
+        </section>
+      )}
+      <RepositoryHistory locale={locale} repository={repository} asOf={archivedAt ?? catalog.generatedAt ?? observedAt} />
+    </div>
+  </article>
+</Site>

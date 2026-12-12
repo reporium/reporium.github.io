@@ -1,0 +1,10 @@
+---
+import RepositoryDetail from '../../../components/RepositoryDetail.astro';
+import PendingRepositoryDetail from '../../../components/PendingRepositoryDetail.astro';
+import { repositoryPaths } from '../../../lib/repository-paths';
+export const getStaticPaths = repositoryPaths;
+const detail = Astro.props;
+---
+{detail.pending
+  ? <PendingRepositoryDetail locale="ko" repository={detail.pending} />
+  : <RepositoryDetail locale="ko" {...detail} />}

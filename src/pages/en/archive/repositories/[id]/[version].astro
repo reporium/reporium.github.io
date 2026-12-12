@@ -1,0 +1,6 @@
+---
+import RepositoryDetail from '../../../../../components/RepositoryDetail.astro';
+import { archivedRepositoryPaths } from '../../../../../lib/archive';
+export const getStaticPaths = archivedRepositoryPaths;
+---
+<RepositoryDetail locale="en" {...Astro.props} />

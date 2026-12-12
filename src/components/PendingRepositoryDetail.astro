@@ -1,0 +1,40 @@
+---
+import Site from '../layouts/Site.astro';
+import RepositoryLinks from './RepositoryLinks.astro';
+import '../styles/observations.css';
+import { localizedPath, messages, repositoryPath, type Locale } from '../lib/i18n';
+import type { PendingRepository } from '../lib/repository-paths';
+
+interface Props {
+  locale: Locale;
+  repository: PendingRepository;
+}
+const { locale, repository } = Astro.props;
+const { owner, name } = repository;
+const t = messages[locale];
+---
+<Site locale={locale} title={`${owner}/${name}`} description={t.descriptionUnavailable} path={repositoryPath('ko', owner, name)}>
+  <article class="container content-page repository-detail observation-record">
+    <a class="section-meta detail-back" href={localizedPath(locale, '/')}>← {t.trendingNav}</a>
+    <div class="observation-profile">
+      <header class="detail-header">
+        <div class="detail-identity">
+          <h1><span class="detail-owner">{owner}/</span>{name}</h1>
+        </div>
+        <div class="detail-utilities">
+          <RepositoryLinks locale={locale} repository={repository} />
+        </div>
+      </header>
+    </div>
+    <div class="observation-panels">
+      <section class="detail-section" aria-labelledby="analysis-heading">
+        <h2 id="analysis-heading" tabindex="-1">{t.analysis}</h2>
+        <p>{t.descriptionUnavailable}</p>
+      </section>
+      <section class="detail-section" aria-labelledby="file-graph-heading">
+        <h2 id="file-graph-heading" tabindex="-1">{t.linkedFiles}</h2>
+        <p>{t.graphPending}</p>
+      </section>
+    </div>
+  </article>
+</Site>

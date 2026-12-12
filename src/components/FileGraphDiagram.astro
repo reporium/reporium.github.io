@@ -1,0 +1,185 @@
+---
+import type { FileGraph, FileRelation, FileRelationKind, RepositoryAnalysis } from '../lib/catalog';
+import { graphFileRoles } from '../lib/file-graph-analysis';
+import { folderRelationships } from '../lib/file-graph-layout';
+import { fileGraphMessages } from '../lib/file-graph-messages';
+import { messages, number, type Locale } from '../lib/i18n';
+import '../styles/file-graph.css';
+import NewTabLink from './NewTabLink.astro';
+
+interface Props {
+  graph: FileGraph;
+  locale: Locale;
+  repositoryUrl: string;
+  analysis?: RepositoryAnalysis | null;
+}
+type Item = { id: string; path: string };
+type Neighbor = { item: Item; references: FileRelation[] };
+type Selection = Item & {
+  scope: 'file' | 'folder';
+  role?: string;
+  members?: Item[];
+  internal?: number;
+  incoming: Neighbor[];
+  outgoing: Neighbor[];
+};
+
+const { graph, locale, repositoryUrl, analysis } = Astro.props;
+const t = messages[locale];
+const copy = fileGraphMessages[locale];
+const labels: Record<FileRelationKind, string> = {
+  import: t.graphImport, reexport: t.graphReexport, include: t.graphInclude, module: t.graphModule,
+  link: t.graphLink, config: t.graphConfig,
+};
+const fileRoles = graphFileRoles(graph, analysis);
+const paths = [...new Set(graph.edges.flatMap(({ source, target }) => [source, target]))].sort();
+const fileItems = new Map(paths.map((path, index) => [path, { id: `f${index}`, path }]));
+const incoming = Map.groupBy(graph.edges, ({ target }) => target);
+const outgoing = Map.groupBy(graph.edges, ({ source }) => source);
+const references = (edges: FileRelation[], endpoint: 'source' | 'target'): Neighbor[] =>
+  [...Map.groupBy(edges, (edge) => edge[endpoint])].map(([path, references]) => ({ item: fileItems.get(path)!, references }));
+const files: Selection[] = [...fileItems.values()].map((item) => ({
+  ...item, scope: 'file', role: fileRoles.get(item.path)?.[locale],
+  incoming: references(incoming.get(item.path) ?? [], 'source'),
+  outgoing: references(outgoing.get(item.path) ?? [], 'target'),
+}));
+const foldersModel = folderRelationships(graph.edges);
+const folderItems = new Map(foldersModel.folders.map(({ id, path }) => [path, { id, path }]));
+const folders: Selection[] = foldersModel.links.length === 0 ? [] : foldersModel.folders.map((folder) => ({
+  id: folder.id, path: folder.path, scope: 'folder', internal: folder.internal.length,
+  members: folder.files.map((path) => fileItems.get(path)!),
+  incoming: foldersModel.links.filter((link) => link.target === folder.path)
+    .map((link) => ({ item: folderItems.get(link.source)!, references: link.references })),
+  outgoing: foldersModel.links.filter((link) => link.source === folder.path)
+    .map((link) => ({ item: folderItems.get(link.target)!, references: link.references })),
+}));
+const countReferences = (neighbors: Neighbor[]) => neighbors.reduce((sum, neighbor) => sum + neighbor.references.length, 0);
+const hub = (items: Selection[]) => [...items].sort((a, b) =>
+  countReferences(b.incoming) + countReferences(b.outgoing) - countReferences(a.incoming) - countReferences(a.outgoing)
+  || (b.internal ?? 0) - (a.internal ?? 0)
+  || a.path.localeCompare(b.path, 'en'))[0];
+const folderHub = hub(folders);
+const fileHub = hub(files);
+const initial = folderHub ?? fileHub;
+const items = [...folders, ...files];
+const kinds = [...new Set(graph.edges.map((edge) => edge.kind))];
+const name = (item: Item) => item.path || copy.rootFolder;
+const pathSegments = (path: string) => path.split('/').map(encodeURIComponent).join('/');
+const fileUrl = (path: string) => `${repositoryUrl}/blob/${graph.sourceCommit}/${pathSegments(path)}`;
+const folderUrl = (path: string) => `${repositoryUrl}/tree/${graph.sourceCommit}${path ? '/' + pathSegments(path) : ''}`;
+const lineUrl = (reference: FileRelation) => fileUrl(reference.source) + '#L' + reference.line;
+const countLabel = (label: string, count: number) => label.replace('{count}', number(count, locale));
+const fragment = (item: Item) => `#graph-file-${item.id}`;
+---
+<section class="file-graph" aria-labelledby="file-graph-heading">
+  <header class="graph-header">
+    <div>
+      <h2 id="file-graph-heading" tabindex="-1">{t.fileGraph}</h2>
+      {initial && <p id="file-graph-direction">{copy.direction}</p>}
+    </div>
+    <div class="graph-meta">
+      <span>{t.graphScope.replace('{count}', number(graph.filesScanned, locale))}</span>
+      {graph.partial && <span>{t.graphPartial}</span>}
+      <NewTabLink href={`${repositoryUrl}/commit/${graph.sourceCommit}`} aria-label={`${t.commit} ${graph.sourceCommit}`}>
+        <code>{graph.sourceCommit.slice(0, 8)}</code>
+      </NewTabLink>
+    </div>
+  </header>
+  {initial ? (
+    <div class="graph-board" data-file-explorer data-default={initial.id}>
+      <div class="graph-controls">
+        <nav class="graph-scopes" aria-label={copy.scopeLabel}>
+          {folderHub && <a href={fragment(folderHub)} data-scope="folder" data-inspect={folderHub.id}>{copy.folders}</a>}
+          <a href={fragment(fileHub)} data-scope="file" data-inspect={fileHub.id}>{copy.files}</a>
+        </nav>
+        <div class="graph-search" data-search hidden>
+          <label class="visually-hidden" for="graph-search">{copy.searchLabel}</label>
+          <input id="graph-search" type="search" role="combobox" autocomplete="off" spellcheck="false"
+            placeholder={copy.fileSearch} aria-autocomplete="list" aria-controls="graph-search-list" aria-expanded="false" />
+          <div class="graph-search-popup" hidden>
+            <ul id="graph-search-list" role="listbox" aria-label={copy.searchLabel}>
+              {items.map((item) => <li role="option" id={`graph-option-${item.id}`} data-option={item.id} data-name={name(item)} aria-selected="false">
+                <code>{name(item)}</code><span>{item.scope === 'folder' ? copy.folderType : copy.fileType}</span>
+              </li>)}
+            </ul>
+            <p data-no-matches role="status" hidden>{copy.noMatches}</p>
+          </div>
+        </div>
+        {kinds.length > 1 && <label class="graph-kind-control" hidden data-kind-control>
+          <span>{copy.relationshipFilter}</span>
+          <select data-kind-filter>
+            <option value="">{copy.allKinds}</option>
+            {kinds.map((kind) => <option value={kind}>{labels[kind]}</option>)}
+          </select>
+        </label>}
+      </div>
+      <div class="graph-workspace" aria-describedby="file-graph-direction">
+        {items.map((item) => (
+          <article class:list={['file-panel', { 'folder-panel': item.scope === 'folder' }]}
+            id={`graph-file-${item.id}`} data-panel={item.id} data-panel-scope={item.scope}
+            data-selected={item.id === initial.id || undefined} aria-labelledby={`graph-title-${item.id}`}>
+            {(['incoming', 'selected', 'outgoing'] as const).map((direction) => direction === 'selected' ? (
+              <div class="graph-selection">
+                <span>{item.scope === 'folder' ? copy.folder : copy.selected}</span>
+                <h3 id={`graph-title-${item.id}`} tabindex="-1"><code>{name(item)}</code></h3>
+                {item.role && <p class="graph-file-role">{item.role}</p>}
+                {item.members && <p class="graph-folder-stats">
+                  {countLabel(copy.filesInFolder, item.members.length)} · {countLabel(copy.folderInternal, item.internal!)}
+                </p>}
+                <NewTabLink class="graph-open-source" href={item.scope === 'folder' ? folderUrl(item.path) : fileUrl(item.path)}>
+                  {copy.openSource} <span aria-hidden="true">↗</span>
+                </NewTabLink>
+                {item.members && <details class="graph-folder-members">
+                  <summary>{copy.folderContents}</summary>
+                  <ul role="list">{item.members.map((member) => <li><a href={fragment(member)} data-inspect={member.id}><code>{member.path}</code></a></li>)}</ul>
+                </details>}
+              </div>
+            ) : (
+              <section class="relation-group" data-direction={direction}>
+                <h4>{item.scope === 'folder' ? copy[direction === 'incoming' ? 'foldersIncoming' : 'foldersOutgoing'] : copy[direction]}
+                  <small data-direction-count>{number(countReferences(item[direction]), locale)}</small>
+                </h4>
+                <ul role="list" data-neighbors hidden={item[direction].length === 0}>
+                  {item[direction].map(({ item: neighbor, references }) => (
+                    <li data-neighbor>
+                      <a class="graph-neighbor" href={fragment(neighbor)} data-inspect={neighbor.id}><code>{name(neighbor)}</code></a>
+                      <div class="reference-types">
+                        {item.scope === 'folder' ? [...Map.groupBy(references, (reference) => reference.kind)].map(([kind, matching]) => (
+                          <span data-kind={kind} data-reference-count={matching.length}>{labels[kind]} · {number(matching.length, locale)}</span>
+                        )) : references.map((reference) => (
+                          <NewTabLink class="relation-line" data-kind={reference.kind} href={lineUrl(reference)}
+                            aria-label={`${reference.source} · ${countLabel(copy.sourceLine, reference.line)} · ${labels[reference.kind]}`}>
+                            {labels[reference.kind]} · L{number(reference.line, locale)} <span aria-hidden="true">↗</span>
+                          </NewTabLink>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p class="graph-no-connections" data-no-connections hidden={item[direction].length > 0}>{copy.noReferences}</p>
+                <span class="graph-direction-arrow" aria-hidden="true"></span>
+              </section>
+            ))}
+          </article>
+        ))}
+      </div>
+      <details class="graph-evidence">
+        <summary>{countLabel(t.graphAllEdges, graph.edges.length)}</summary>
+        <ul role="list">
+          {graph.edges.map((edge) => <li>
+            <a href={fragment(fileItems.get(edge.source)!)} data-inspect={fileItems.get(edge.source)!.id}><code>{edge.source}</code></a>
+            <NewTabLink class="relation-line" href={lineUrl(edge)}
+              aria-label={`${edge.source} · ${countLabel(copy.sourceLine, edge.line)} · ${labels[edge.kind]}`}>
+              {labels[edge.kind]} · L{number(edge.line, locale)} <span aria-hidden="true">↗</span>
+            </NewTabLink>
+            <span class="evidence-arrow" aria-hidden="true"></span>
+            <a href={fragment(fileItems.get(edge.target)!)} data-inspect={fileItems.get(edge.target)!.id}><code>{edge.target}</code></a>
+          </li>)}
+        </ul>
+      </details>
+    </div>
+  ) : <p class="graph-empty">{graph.filesScanned ? t.graphEmpty : t.graphUnscanned}</p>}
+</section>
+<script>
+  import '../scripts/file-graph';
+</script>

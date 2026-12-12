@@ -1,0 +1,15 @@
+---
+import Site from '../layouts/Site.astro';
+import '../styles/observations.css';
+import { messages } from '../lib/i18n';
+const t = messages.ko;
+---
+<Site locale="ko" title={t.notFoundTitle} description={t.notFoundBody} noIndex>
+  <section class="container content-page missing-record">
+    <div class="missing-panel">
+    <h1>{t.notFoundTitle}</h1>
+    <p class="prose">{t.notFoundBody}</p>
+    <a class="button button-primary" href="/">{t.goHome}</a>
+    </div>
+  </section>
+</Site>

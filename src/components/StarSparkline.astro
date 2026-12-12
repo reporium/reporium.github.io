@@ -1,0 +1,39 @@
+---
+import { starHistory, type Repository } from '../lib/catalog';
+import { dateTime, messages, type Locale } from '../lib/i18n';
+import { plotStars } from '../lib/star-chart';
+
+interface Props {
+  locale: Locale;
+  repository: Repository;
+}
+
+const { locale, repository } = Astro.props;
+const t = messages[locale];
+const frame = { left: 3, right: 99, top: 4, bottom: 28 };
+const observations = starHistory(repository).slice(-48);
+const graph = plotStars(observations, frame);
+const first = observations[0];
+const last = graph?.points.at(-1);
+const variation = last ? Math.sign(last.stars - first.stars) : 0;
+---
+<figure class="repository-trend">
+  <figcaption>{t.starTrend}</figcaption>
+  {graph && last ? (
+    <svg
+      class="star-sparkline"
+      data-direction={variation > 0 ? 'up' : variation < 0 ? 'down' : 'flat'}
+      viewBox="0 0 102 33"
+      role="img"
+      aria-label={`${t.chart} · ${dateTime(first.at, locale)} – ${dateTime(last.at, locale)}`}
+    >
+      {!graph.flat && <polygon class="sparkline-area" points={`3,29 ${graph.line} 99,29`} />}
+      <polyline class="sparkline-line" points={graph.line} />
+      <circle class="sparkline-point" cx={last.x} cy={last.y} r="2.5" />
+    </svg>
+  ) : (
+    <span class="trend-unavailable" title={t.chartUnavailable}>
+      <span aria-hidden="true">—</span><span class="visually-hidden">{t.chartUnavailable}</span>
+    </span>
+  )}
+</figure>

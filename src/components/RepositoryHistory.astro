@@ -1,0 +1,148 @@
+---
+import { repositoryHistory, type Repository } from '../lib/catalog';
+import { dateTime, messages, number, type Locale } from '../lib/i18n';
+import { dailyHistory, historyDate, historyDays, historyLine, historySeries } from '../lib/repository-history';
+
+interface Props {
+  locale: Locale;
+  repository: Repository;
+  asOf: string;
+}
+
+const { locale, repository, asOf } = Astro.props;
+const t = messages[locale];
+const history = dailyHistory(repositoryHistory(repository), asOf);
+const timeZone = 'Asia/Seoul';
+const dates = new Intl.DateTimeFormat(locale, { timeZone, month: 'short', day: 'numeric' });
+const rangeDates = new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'medium' });
+const firstDate = historyDate(history.start);
+const lastDate = historyDate(history.end);
+const range = `${rangeDates.format(firstDate)} – ${rangeDates.format(lastDate)}`;
+const ticks = [0, 7, 14, 21, historyDays - 1];
+const dateTicks = [0, 14, historyDays - 1];
+const right = 404;
+const top = 18;
+const bottom = 146;
+const series = (['stars', 'forks'] as const).map((key) => {
+  const { points: samples, low, high, change } = historySeries(history, key);
+  const title = key === 'stars' ? t.historyStars : t.historyForks;
+  const flat = low === high;
+  const axis = samples.length === 0 ? [] : flat ? [low] : [high, low];
+  const left = Math.max(45, ...axis.map(value => number(value, locale).length * 10 + 10));
+  const x = (day: number) => left + day / (historyDays - 1) * (right - left);
+  const y = (value: number) => flat ? (top + bottom) / 2 : bottom - (value - low) / (high - low) * (bottom - top);
+  const points = samples.map(sample => ({ ...sample, x: x(sample.day), y: y(sample.value) }));
+  return { key, title, samples, change, axis, left, x, y, points, line: historyLine(points) };
+});
+---
+<section class="detail-section history-panel" aria-labelledby="history-heading">
+  <header class="history-header">
+    <h2 id="history-heading" tabindex="-1">{t.history}</h2>
+    <p class="history-range">{range}</p>
+  </header>
+  <div class="history-charts">
+    {series.map(({ key, title, samples, change, axis, left, x, y, points, line }) => (
+      <figure class="history-series" data-metric={key} aria-labelledby={`history-${key}-heading`}>
+        <header class="history-series-header">
+          <h3 id={`history-${key}-heading`}>{title}</h3>
+          {change !== null && <p class="history-change">
+            <span>{t.historyChange}</span>
+            <strong data-direction={change > 0 ? 'up' : change < 0 ? 'down' : 'flat'}>{number(change, locale, true)}</strong>
+          </p>}
+        </header>
+        <svg class="history-chart" viewBox="0 0 428 179" role="img" aria-label={`${title} · ${range}`}>
+          <g aria-hidden="true" class="history-chart-grid">
+            {ticks.map(day => <line x1={x(day)} x2={x(day)} y1={top} y2={bottom} />)}
+            {axis.map(value => <line x1={left} x2={right} y1={y(value)} y2={y(value)} />)}
+            <line class="history-chart-baseline" x1={left} x2={right} y1={bottom} y2={bottom} />
+          </g>
+          <g aria-hidden="true" class="history-chart-labels">
+            {axis.map(value => <text x={left - 7} y={y(value) + 4} text-anchor="end">{number(value, locale)}</text>)}
+            {dateTicks.map(day => <text x={x(day)} y="169" text-anchor={day === 0 ? 'start' : day === historyDays - 1 ? 'end' : 'middle'}>{dates.format(historyDate(history.start + day))}</text>)}
+          </g>
+          {samples.length > 1 && <path class="history-chart-line" d={line} />}
+          {points.map((point, index) => (
+            <circle class="history-chart-point" cx={point.x} cy={point.y} r={index === points.length - 1 ? 4.5 : 3}>
+              <title>{dateTime(point.at, locale)} · {number(point.value, locale)}</title>
+            </circle>
+          ))}
+        </svg>
+        <figcaption class="history-coverage">
+          {t.historyDays.replace('{count}', number(samples.length, locale))}
+          {change === null && <span>{t.historyComparisonUnavailable}</span>}
+        </figcaption>
+      </figure>
+    ))}
+  </div>
+  {history.rows.length > 0 && <details class="history-observations">
+    <summary>{t.showObservations}</summary>
+    <div class="table-scroll" tabindex="0" role="region" aria-label={t.showObservations}>
+      <table aria-label={t.showObservations}>
+        <thead><tr><th scope="col">{t.historyDate}</th><th scope="col">{t.stars}</th><th scope="col">{t.forks}</th></tr></thead>
+        <tbody>
+          {[...history.rows].reverse().map(({ day, stars, forks }) => (
+            <tr>
+              <th scope="row"><time datetime={historyDate(day).toISOString().slice(0, 10)}>{dates.format(historyDate(day))}</time></th>
+              <td><time datetime={stars.at} title={dateTime(stars.at, locale)}>{number(stars.value, locale)}</time></td>
+              <td>{forks ? <time datetime={forks.at} title={dateTime(forks.at, locale)}>{number(forks.value, locale)}</time> : <span aria-label={t.unavailable}>—</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </details>}
+</section>
+
+<style>
+  .history-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+  .history-header h2 { font-size: clamp(1.24rem, 2vw, 1.59rem); }
+  .history-range { color: var(--text-muted); font-size: 0.86rem; }
+  .history-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+    gap: 0.85rem;
+  }
+  .history-series {
+    --series-color: var(--accent);
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: clamp(0.8rem, 2vw, 1.25rem);
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: linear-gradient(180deg, var(--surface-subtle), var(--surface) 63%);
+  }
+  .history-series[data-metric="forks"] { --series-color: var(--amber); }
+  .history-series-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.2rem 0.7rem;
+  }
+  .history-series-header h3 { color: var(--series-color); font-size: 1rem; letter-spacing: -0.025em; }
+  .history-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.18rem 0.5rem; color: var(--text-muted); font-size: 0.75rem; }
+  .history-change strong { font: 650 0.85rem/1.3 var(--mono); }
+  .history-change strong[data-direction="up"] { color: var(--growth-up); }
+  .history-change strong[data-direction="down"] { color: var(--growth-down); }
+  .history-chart { display: block; width: 100%; height: auto; background: var(--page); border-radius: 0.4rem; }
+  .history-chart-grid { stroke: var(--chart-line); stroke-dasharray: 3 4; }
+  .history-chart-baseline { stroke-dasharray: none; }
+  .history-chart-labels { fill: var(--text-muted); font: 12px var(--mono); }
+  .history-chart-line { fill: none; stroke: var(--series-color); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .history-chart-point { fill: var(--series-color); stroke: var(--page); stroke-width: 1; }
+  .history-coverage { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; color: var(--text-muted); font-size: 0.8rem; }
+  .history-observations .table-scroll { max-height: 22rem; overflow: auto; }
+  .history-observations td { font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 34rem) {
+    .history-chart-labels { font-size: 16px; }
+  }
+
+  @media (forced-colors: active) {
+    .history-chart-labels { fill: CanvasText; }
+    .history-chart-line, .history-chart-grid { stroke: CanvasText; }
+    .history-chart-point { fill: LinkText; stroke: Canvas; }
+  }
+</style>

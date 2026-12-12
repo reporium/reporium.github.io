@@ -1,0 +1,12 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import NewTabLink from './NewTabLink.astro';
+
+interface Props extends Omit<HTMLAttributes<'a'>, 'target' | 'rel' | 'aria-describedby'> {
+  href: string;
+}
+
+const attributes = Astro.props;
+const Link = attributes.href.startsWith('https://github.com/') ? NewTabLink : 'a';
+---
+<Link {...attributes}><slot /></Link>

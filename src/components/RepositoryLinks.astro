@@ -1,0 +1,17 @@
+---
+import { githubUrl, type Repository } from '../lib/catalog';
+import { messages, type Locale } from '../lib/i18n';
+import NewTabLink from './NewTabLink.astro';
+
+interface Props {
+  repository: Pick<Repository, 'owner' | 'name' | 'managedFork'>;
+  locale: Locale;
+}
+const { locale, repository } = Astro.props;
+const t = messages[locale];
+const fork = repository.managedFork;
+---
+<div class="repository-links">
+  <NewTabLink href={githubUrl(repository)} aria-label={`${t.github} · ${repository.owner}/${repository.name}`}>{t.github}<span aria-hidden="true">↗</span></NewTabLink>
+  {fork && <NewTabLink class="fork-link" href={githubUrl({ owner: 'reporium', name: fork.name })} aria-label={`${t.managedFork} · reporium/${fork.name}`}>{t.managedFork}<span aria-hidden="true">↗</span></NewTabLink>}
+</div>

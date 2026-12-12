@@ -1,0 +1,189 @@
+---
+import Site from '../layouts/Site.astro';
+import NewTabLink from './NewTabLink.astro';
+import { archive, archivePath } from '../lib/archive';
+import { archiveMessages } from '../lib/archive-messages';
+import { githubUrl, type ManagedForkRecord } from '../lib/catalog';
+import { catalogSummary } from '../lib/catalog-summary';
+import { dateTime, localizedPath, number, repositoryPath, type Locale } from '../lib/i18n';
+import { catalog } from '../lib/publication';
+import { normalizeSearch } from '../lib/search';
+import '../styles/archive.css';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const t = archiveMessages[locale];
+const currentRepositories = new Map(catalog.repositories.map((row) => [row.id, row]));
+const savedRepositories = new Map(archive.repositories.map(({ id, versions }) => [id, versions[0]]));
+const forks = new Map<string, ManagedForkRecord>();
+if (catalog.managedForks) {
+  for (const fork of catalog.managedForks) forks.set(fork.id, fork);
+} else {
+  // Old catalogs only attest copies attached to repository records.
+  for (const row of catalog.repositories) {
+    if (row.managedFork) forks.set(row.managedFork.id, { ...row.managedFork, upstreamId: row.id });
+  }
+}
+const orderedForks = [...forks.values()].sort((left, right) => left.name.localeCompare(right.name, 'en'));
+const hasContent = orderedForks.length > 0 || archive.repositories.length > 0;
+---
+<Site locale={locale} title={t.title} description={t.description} path="/archive/">
+  <div class="container content-page archive-page" data-archive-directory>
+    <header class="archive-heading">
+      <div>
+        <h1>{t.title}</h1>
+        <p class="muted">{t.description}</p>
+      </div>
+      {hasContent && <label class="archive-search" data-search-control hidden>
+        <span>{t.search}</span>
+        <span class="archive-search-field">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input type="search" placeholder={t.placeholder} maxlength="120" data-archive-search />
+        </span>
+      </label>}
+    </header>
+    <div class="archive-workspace">
+      <nav class="archive-section-nav" aria-label={t.title}>
+        <a href="#managed-forks">{t.forks}</a>
+        {archive.repositories.length > 0 && <a href="#saved-repositories">{t.originals}</a>}
+        {archive.releases.length > 0 && <a href="#saved-releases">{t.releases}</a>}
+      </nav>
+      <div class="archive-content">
+        <section aria-labelledby="managed-forks" data-archive-section>
+          <div class="archive-section-heading">
+            <h2 id="managed-forks" tabindex="-1">{t.forks}</h2>
+            {orderedForks.length > 0 && <p role="status" data-archive-count data-one={t.forkCountOne} data-many={t.forkCount}>{number(orderedForks.length, locale)}{orderedForks.length === 1 ? t.forkCountOne : t.forkCount}</p>}
+          </div>
+          {orderedForks.length ? <>
+            <ul class="archive-fork-list">
+              {orderedForks.map((fork) => {
+                const saved = savedRepositories.get(fork.upstreamId);
+                const current = currentRepositories.get(fork.upstreamId);
+                const repository = current ?? saved?.repository;
+                const source = repository && `${repository.owner}/${repository.name}`;
+                const record = current ? repositoryPath(locale, current.owner, current.name)
+                  : saved && archivePath(locale, fork.upstreamId, saved.hash);
+                const recordLabel = current ? t.current : t.open;
+                const qualifiedName = `reporium/${fork.name}`;
+                const summary = repository && catalogSummary(repository, locale);
+                const labels = [repository?.language, repository?.license].filter(Boolean);
+                const keywords = repository ? [catalogSummary(repository, 'ko'), catalogSummary(repository, 'en')] : [];
+                return <li data-archive-row data-search={normalizeSearch([qualifiedName, source, ...labels, ...keywords].filter(Boolean).join(' '))}>
+                  <span class="archive-fork-mark" aria-hidden="true"></span>
+                  <div class="archive-fork-name">
+                    <NewTabLink class="archive-fork-link" href={githubUrl({ owner: 'reporium', name: fork.name })}>
+                      <span>reporium/</span>{fork.name} <span class="archive-fork-arrow" aria-hidden="true">↗</span>
+                    </NewTabLink>
+                    {source && <p>{source}</p>}
+                  </div>
+                  {record && <a class="archive-fork-record" href={record} aria-label={`${recordLabel} · ${qualifiedName}`}>{recordLabel}</a>}
+                  {(summary || labels.length > 0) && <div class="archive-fork-preview">
+                    {summary && <p class="archive-fork-summary">{summary}</p>}
+                    {labels.length > 0 && <ul class="archive-fork-meta">{labels.map((label) => <li>{label}</li>)}</ul>}
+                  </div>}
+                </li>;
+              })}
+            </ul>
+            <p class="archive-empty" hidden data-archive-empty>{t.none}</p>
+          </> : <p class="archive-empty">{t.noForks}</p>}
+        </section>
+        {archive.repositories.length === 0 ? <p class="archive-empty">{t.empty}</p> : <>
+          <section aria-labelledby="saved-repositories" data-archive-section>
+            <div class="archive-section-heading">
+              <h2 id="saved-repositories" tabindex="-1">{t.originals}</h2>
+              <p role="status" data-archive-count data-one={t.countOne} data-many={t.count}>{number(archive.repositories.length, locale)}{archive.repositories.length === 1 ? t.countOne : t.count}</p>
+            </div>
+            <div class="archive-grid">
+              {archive.repositories.map((entry) => {
+                const version = entry.versions[0];
+                const row = version.repository;
+                const summary = catalogSummary(row, locale);
+                const keywords = [`${row.owner}/${row.name}`, row.language, row.license, catalogSummary(row, 'ko'), catalogSummary(row, 'en')];
+                return <article class="archive-card" data-archive-row data-search={normalizeSearch(keywords.filter(Boolean).join(' '))}>
+                  <h3><a href={archivePath(locale, row.id, version.hash)}><span>{row.owner}/</span>{row.name}</a></h3>
+                  {summary && <p class="archive-summary">{summary}</p>}
+                  <div class="archive-card-meta">
+                    <time datetime={version.publishedAt}>{dateTime(version.publishedAt, locale)}</time>
+                    {row.language && <span>{row.language}</span>}
+                    {row.license && <span>{row.license}</span>}
+                  </div>
+                  <details>
+                    <summary>{t.versions} ({number(entry.versions.length, locale)})</summary>
+                    <ol class="archive-versions">
+                      {entry.versions.map((version) => <li><a href={archivePath(locale, row.id, version.hash)}><time datetime={version.publishedAt}>{dateTime(version.publishedAt, locale)}</time></a></li>)}
+                    </ol>
+                  </details>
+                </article>;
+              })}
+            </div>
+            <p class="archive-empty" hidden data-archive-empty>{t.none}</p>
+          </section>
+          {archive.releases.length > 0 && <section class="archive-releases" aria-labelledby="saved-releases">
+            <div class="archive-section-heading"><h2 id="saved-releases" tabindex="-1">{t.releases}</h2></div>
+            <ul>
+              {archive.releases.map((release) => <li><a href={localizedPath(locale, `/archive/releases/${release.id}/`)}><time datetime={release.generatedAt}>{dateTime(release.generatedAt, locale)}</time><span>{number(release.count, locale)}{release.count === 1 ? t.countOne : t.count} <span aria-hidden="true">→</span></span></a></li>)}
+            </ul>
+          </section>}
+        </>}
+      </div>
+    </div>
+  </div>
+</Site>
+<script>
+  import { searchTerms } from '../lib/search';
+  const directory = document.querySelector<HTMLElement>('[data-archive-directory]');
+  if (directory) {
+    const search = directory.querySelector<HTMLInputElement>('[data-archive-search]');
+    const sections = [...directory.querySelectorAll<HTMLElement>('[data-archive-section]')].map((section) => ({
+      rows: [...section.querySelectorAll<HTMLElement>('[data-archive-row]')],
+      count: section.querySelector<HTMLElement>('[data-archive-count]'),
+      empty: section.querySelector<HTMLElement>('[data-archive-empty]'),
+    }));
+    const alternate = document.querySelector<HTMLAnchorElement>('[data-language-switch]');
+    const formatter = new Intl.NumberFormat(document.documentElement.lang);
+    function syncLanguageLink() {
+      if (!alternate || !search) return;
+      const target = new URL(alternate.href);
+      const query = search.value.trim();
+      if (query) target.searchParams.set('q', query);
+      else target.searchParams.delete('q');
+      alternate.href = target.href;
+    }
+    function filterRows(query: string) {
+      const terms = searchTerms(query);
+      for (const { rows, count, empty } of sections) {
+        let visible = 0;
+        for (const row of rows) {
+          row.hidden = !terms.every(term => row.dataset.search?.includes(term));
+          visible += Number(!row.hidden);
+        }
+        if (count) count.textContent = formatter.format(visible) + ((visible === 1 ? count.dataset.one : count.dataset.many) ?? '');
+        if (empty) empty.hidden = visible > 0;
+      }
+      syncLanguageLink();
+    }
+    if (search) {
+      let editing = false;
+      const restore = () => {
+        search.value = (new URLSearchParams(location.search).get('q') ?? '').slice(0, search.maxLength);
+        editing = false;
+        filterRows(search.value);
+      };
+      search.addEventListener('input', () => {
+        const url = new URL(location.href);
+        const query = search.value.trim();
+        if (query) url.searchParams.set('q', query);
+        else url.searchParams.delete('q');
+        if (url.href !== location.href) {
+          if (editing) history.replaceState(null, '', url);
+          else history.pushState(null, '', url);
+          editing = true;
+        }
+        filterRows(query);
+      });
+      search.addEventListener('blur', () => { editing = false; });
+      window.addEventListener('popstate', restore);
+      restore();
+      directory.querySelector<HTMLElement>('[data-search-control]')!.hidden = false;
+    }
+  }
+</script>

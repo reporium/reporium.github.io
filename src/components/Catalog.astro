@@ -1,0 +1,825 @@
+---
+import Site from '../layouts/Site.astro';
+import StarSparkline from './StarSparkline.astro';
+import RepositoryLinks from './RepositoryLinks.astro';
+import OrbitScene from './OrbitScene.astro';
+import RepositoryRouteLink from './RepositoryRouteLink.astro';
+import '../styles/sky-masthead.css';
+import { compareByGrowth, netStarGrowth, trendingPeriods, type Repository, type TrendingPeriod } from '../lib/catalog';
+import { dateTime, localizedPath, messages, number, windowLabel, type Locale } from '../lib/i18n';
+import { catalog } from '../lib/publication';
+import { catalogFileSearchPaths, catalogHighlights, catalogSummary } from '../lib/catalog-summary';
+import { classifyRepository, topicGroups } from '../lib/taxonomy';
+import { repositoryDestination } from '../lib/repository-paths';
+
+interface Props {
+  locale: Locale;
+  view?: TrendingPeriod | 'all';
+}
+const { locale, view = 'daily' } = Astro.props;
+const t = messages[locale];
+const filterLabels = {
+  q: t.search, category: t.categories, subcategory: t.subcategory, language: t.language,
+  license: t.license, topic: t.githubTopic, minStars: t.minimumStars, insight: t.guideType, forked: t.forkedOnly,
+};
+const { ranking, repositories } = catalog;
+const paths = { daily: '/', weekly: '/weekly/', monthly: '/monthly/', all: '/repositories/' };
+const periodLabels = { daily: t.trendingToday, weekly: t.trendingWeekly, monthly: t.trendingMonthly };
+const isTrending = view !== 'all';
+const title = isTrending ? `${t.trendingTitle} · ${periodLabels[view]}` : t.title;
+const description = isTrending ? t.trendingDescription : t.catalogDescription;
+const snapshot = isTrending ? catalog.trending?.[view] : undefined;
+const repositoriesById = new Map(repositories.map((repository) => [repository.id, repository]));
+const sourceEntries = new Map(snapshot?.entries.map((entry) => [entry.id, entry]));
+const periodStarsLabel = { daily: t.starsDaily, weekly: t.starsWeekly, monthly: t.starsMonthly };
+const highlightLabels = { features: t.analysisFeatures, architecture: t.analysisArchitecture };
+type RankingRow = Repository | (Pick<Repository, 'id' | 'owner' | 'name' | 'description' | 'language' | 'license' | 'topics' | 'analysis' | 'overview' | 'managedFork' | 'fileGraph'> & {
+  stars: null;
+  forks: null;
+  observedAt: null;
+});
+const listed: RankingRow[] = isTrending
+  ? (snapshot?.entries ?? []).flatMap<RankingRow>(({ id, owner, name }) => {
+      const repository = repositoriesById.get(id);
+      if (repository) return [repository];
+      if (!owner || !name) return [];
+      return [{ id, owner, name, analysis: null, description: null, language: null, license: null, topics: [], stars: null, forks: null, observedAt: null }];
+    })
+  : [...repositories].sort((left, right) => compareByGrowth(left, right, ranking));
+const hasGrowth = !isTrending && ranking.observed > 0;
+const coverage = snapshot?.sourceCount !== undefined && snapshot.sourceCount > listed.length
+  ? t.trendingCoverage.replace('{total}', number(snapshot.sourceCount, locale)).replace('{shown}', number(listed.length, locale))
+  : snapshot?.incomplete ? t.trendingIncomplete : undefined;
+const defaultSort = isTrending ? 'trending' : hasGrowth ? 'growth' : 'stars';
+const languages = [...new Set(repositories.flatMap(({ language }) => language === null ? [] : [language]))].sort();
+const licenses = [...new Set(repositories.flatMap(({ license }) => license === null ? [] : [license]))].sort();
+const topics = [...new Set(repositories.flatMap((repository) => repository.topics))].sort();
+const subjects = new Map(listed.map((repository) => [repository.id, classifyRepository(repository)]));
+const subjectLabels = new Map(topicGroups.flatMap((group) => [group, ...group.children]).map(({ id, label }) => [id, label]));
+const counts = new Map<string, number>();
+for (const ids of subjects.values()) {
+  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+}
+const growthWindow = windowLabel(ranking.windowHours, locale);
+const repositoryHref = (repository: RankingRow) => repositoryDestination(locale, repository);
+const skyPoints = isTrending ? listed.slice(0, 4).flatMap((repository) => {
+  const entry = sourceEntries.get(repository.id);
+  return entry ? [{
+    owner: repository.owner,
+    name: repository.name,
+    href: repositoryHref(repository),
+    position: entry.position,
+  }] : [];
+}) : [];
+---
+<Site locale={locale} title={title} description={description} path={paths[view]}>
+  <section class="catalog-section sky-catalog" aria-labelledby="catalog-heading" data-catalog data-view={view}>
+    <header class:list={['sky-masthead', { 'sky-masthead-compact': !isTrending }]}>
+      <div class="container sky-layout">
+        <div class="sky-heading">
+          <h1 id="catalog-heading">{isTrending ? t.trendingTitle : t.title}</h1>
+          {isTrending && (
+            <nav class="trending-periods" aria-label={t.trendingPeriods}>
+              {trendingPeriods.map((period) => (
+                <a href={localizedPath(locale, paths[period])} aria-current={period === view ? 'page' : undefined} data-trending-period>{periodLabels[period]}</a>
+              ))}
+            </nav>
+          )}
+          {snapshot && (
+            <div class="sky-period-details">
+              <p class="sky-epoch">{t.trendingUpdated} <time datetime={snapshot.observedAt}>{dateTime(snapshot.observedAt, locale)}</time></p>
+              {coverage && <p class="sky-coverage">{coverage}</p>}
+            </div>
+          )}
+        </div>
+        {skyPoints.length > 0 && <OrbitScene points={skyPoints} locale={locale} />}
+      </div>
+    </header>
+
+    {listed.length > 0 ? (
+      <div class="container catalog-workspace">
+        <form id="catalog-filters" class="catalog-controls" role="search" aria-labelledby="filter-heading">
+          <h2 class="filter-heading" id="filter-heading"><span aria-hidden="true" class="filter-lens"></span>{t.filters}</h2>
+          <label class="control search-control">
+            <span class="visually-hidden">{t.search}</span>
+            <span class="search-icon" aria-hidden="true"></span>
+            <input name="q" type="search" enterkeyhint="search" maxlength="120" placeholder={t.searchPlaceholder} disabled />
+          </label>
+          <div class="subject-filters" data-subject-filters hidden>
+            <fieldset class="subject-field">
+              <legend class="subject-legend">{t.categories}</legend>
+              <div class="subject-options">
+                {[{ id: '', label: t.filterAny }, ...topicGroups.map((group) => ({ id: group.id, label: group.label[locale] }))].map(({ id, label }) => (
+                  <label class="subject-option">
+                    <input class="visually-hidden" type="radio" name="category" value={id} data-label={label} checked={!id} />
+                    <span>{label}<small data-subject-count={id}>{number(id ? counts.get(id) ?? 0 : listed.length, locale)}</small></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset class="subject-field subcategory-field" data-subcategory-field hidden>
+              <legend class="subject-legend">{t.subcategory}</legend>
+              <div class="subject-options">
+                <label class="subject-option">
+                  <input class="visually-hidden" type="radio" name="subcategory" value="" checked />
+                  <span>{t.filterAny}</span>
+                </label>
+                {topicGroups.flatMap((group) => group.children.map(({ id, label }) => (
+                  <label class="subject-option" data-parent-category={group.id} hidden>
+                    <input class="visually-hidden" type="radio" name="subcategory" value={id} data-label={label[locale]} disabled />
+                    <span>{label[locale]}<small data-subject-count={id}>{number(counts.get(id) ?? 0, locale)}</small></span>
+                  </label>
+                )))}
+              </div>
+            </fieldset>
+          </div>
+          <button class="filter-options" type="button" aria-expanded="false" aria-controls="filter-fields" disabled>
+            {t.filterButton}<span data-active-filters hidden></span>
+          </button>
+          <fieldset class="filter-fields" id="filter-fields" hidden>
+            <legend class="visually-hidden">{t.filterButton}</legend>
+              <label class="control">
+                {t.language}
+                <select name="language" disabled>
+                  <option value="">{t.filterAny}</option>
+                  {languages.map((language) => <option value={language}>{language}</option>)}
+                </select>
+              </label>
+              <label class="control">
+                {t.license}
+                <select name="license" disabled>
+                  <option value="">{t.filterAny}</option>
+                  {licenses.map((license) => <option value={license}>{license}</option>)}
+                </select>
+              </label>
+              <label class="control" hidden={topics.length === 0}>
+                {t.githubTopic}
+                <select name="topic" disabled>
+                  <option value="">{t.filterAny}</option>
+                  {topics.map((topic) => <option value={topic}>{topic}</option>)}
+                </select>
+              </label>
+              <label class="control">
+                {t.minimumStars}
+                <select name="minStars" disabled>
+                  <option value="">{t.filterAny}</option>
+                  {[100, 1000, 10000, 50000].map((value) => <option value={value}>{number(value, locale)}+</option>)}
+                </select>
+              </label>
+              <label class="control">
+                {t.guideType}
+                <select name="insight" disabled>
+                  <option value="">{t.filterAny}</option>
+                  <option value="analysis">{t.fullAnalysis}</option>
+                  <option value="connections">{t.linkedFiles}</option>
+                </select>
+              </label>
+              <label class="fork-filter">
+                <input type="checkbox" name="forked" disabled />
+                {t.forkedOnly}
+              </label>
+          </fieldset>
+        </form>
+
+        <div class="catalog-results">
+          <div class="catalog-toolbar">
+            <div class="results-title">
+              <h2>{isTrending ? t.trendingOrder : t.title}</h2>
+              <p class="result-count" role="status">
+                <span data-result-count>{number(listed.length, locale)}</span>{locale === 'en' && ' '}<span
+                  data-result-suffix
+                  data-one={t.resultOne}
+                  data-many={t.resultSuffix}
+                >{listed.length === 1 ? t.resultOne : t.resultSuffix}</span>
+              </p>
+            </div>
+            <div class="catalog-toolbar-actions">
+              <button type="button" class="button filter-reset" data-reset hidden>{t.reset}</button>
+              <label class="control sort-control">
+                <span class="visually-hidden">{t.sort}</span>
+                <select name="sort" form="catalog-filters" data-sort-select aria-describedby={hasGrowth ? 'ranking-coverage' : undefined} disabled>
+                  {isTrending && <option value="trending">{t.trendingOrder}</option>}
+                  {hasGrowth && <option value="growth">{t.byGrowth}</option>}
+                  <option value="stars">{t.byStars}</option>
+                  <option value="recent">{t.byNewest}</option>
+                </select>
+              </label>
+            </div>
+            {hasGrowth && <span id="ranking-coverage" hidden>{t.coverage} {number(ranking.observed, locale)} / {number(ranking.eligible, locale)}</span>}
+          </div>
+
+          <div class="applied-filters" role="group" aria-label={t.appliedFilters} data-applied-filters data-remove-label={t.removeFilter} hidden>
+            {Object.entries(filterLabels).map(([key, label]) => (
+              <button type="button" data-remove-filter={key} data-field-label={label} hidden>
+                <span data-filter-value></span><span class="filter-x" aria-hidden="true">×</span>
+              </button>
+            ))}
+          </div>
+
+          <section class="comparison-panel" aria-labelledby="compare-heading" data-comparison hidden>
+            <div class="section-heading">
+              <h2 id="compare-heading" tabindex="-1">{t.compareHeading}</h2>
+              <button type="button" class="button" data-clear-comparison>{t.clearComparison}</button>
+            </div>
+            <p class="muted">{t.compareLimit}</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-labelledby="compare-heading">
+              <table aria-labelledby="compare-heading">
+                <thead>
+                  <tr>
+                    <th scope="col">{t.repository}</th>
+                    <th scope="col">{t.language}</th>
+                    <th scope="col">{t.license}</th>
+                    <th scope="col">{t.stars}</th>
+                    <th scope="col">{t.forks}</th>
+                    {hasGrowth && <th scope="col">{t.growth}</th>}
+                    <th scope="col">{t.observed}</th>
+                  </tr>
+                </thead>
+                <tbody data-comparison-rows></tbody>
+              </table>
+            </div>
+          </section>
+
+          <div id="catalog-list" class="catalog-list" data-catalog-list data-sort={defaultSort} data-has-growth={hasGrowth || undefined}>
+            {listed.map((repository, index) => {
+              const { id, owner, name, description, language, license, stars, forks, observedAt, analysis, overview, topics: repositoryTopics } = repository;
+              const path = repositoryHref(repository);
+              const growth = hasGrowth && repository.stars !== null ? netStarGrowth(repository, ranking.windowHours, ranking.baselineToleranceHours) : null;
+              const growthLabel = growth === null ? t.unavailable : number(growth, locale, true);
+              const summary = catalogSummary(repository, locale);
+              const highlights = catalogHighlights(analysis, locale, summary);
+              const entry = sourceEntries.get(id);
+              const sourceRank = entry?.position;
+              const previousRank = entry?.previousPosition;
+              const movement = typeof previousRank === 'number' && sourceRank !== undefined ? previousRank - sourceRank : 0;
+              const rankChange = previousRank === null ? 'new' : movement > 0 ? 'up' : movement < 0 ? 'down' : undefined;
+              const positions = number(Math.abs(movement), locale);
+              const rankChangeLabel = rankChange === 'new' ? t.trendingNewEntry
+                : (movement > 0 ? t.trendingRankUp : t.trendingRankDown).replace('{count}', positions);
+              const repositorySubjects = subjects.get(id) ?? [];
+              const group = topicGroups.find(({ id }) => repositorySubjects.includes(id));
+              const subjectLabel = group?.children.find(({ id }) => repositorySubjects.includes(id))?.label ?? group?.label;
+              const keywords = repositorySubjects.flatMap((id) => {
+                const labels = subjectLabels.get(id);
+                return labels ? [labels.ko, labels.en] : [];
+              });
+              return (
+                <article
+                  class="repository-row"
+                  data-repository={id}
+                  data-forked={repository.managedFork ? 'true' : undefined}
+                  data-analysis={analysis ? 'true' : undefined}
+                  data-connections={repository.fileGraph?.edges.length ? 'true' : undefined}
+                  data-source-rank={sourceRank}
+                  data-search={[
+                    owner, name, `${owner}/${name}`, description?.en, description?.ko,
+                    overview?.summary.en, overview?.summary.ko, analysis?.summary.en, analysis?.summary.ko,
+                    analysis?.features?.en, analysis?.features?.ko,
+                    analysis?.architecture?.en, analysis?.architecture?.ko,
+                    ...catalogFileSearchPaths(repository.fileGraph), ...repositoryTopics, ...keywords,
+                  ].filter(Boolean).join(' ')}
+                  data-subjects={repositorySubjects.join(' ')}
+                  data-language={language ?? ''}
+                  data-license={license ?? ''}
+                  data-topics={JSON.stringify(repositoryTopics)}
+                  data-stars={stars}
+                  data-observed={observedAt}
+                  data-rank={index}
+                >
+                  {sourceRank !== undefined && <div class="trending-rank">
+                    <span class="trending-position"><span class="visually-hidden">{t.trendingPosition} </span><span aria-hidden="true">#</span>{number(sourceRank, locale)}</span>
+                    {rankChange && <span class="trending-change" data-direction={rankChange} title={rankChangeLabel}>
+                      <span aria-hidden="true">{rankChange === 'new' ? 'NEW' : `${movement > 0 ? '↑' : '↓'}${positions}`}</span>
+                      <span class="visually-hidden">{rankChangeLabel}</span>
+                    </span>}
+                  </div>}
+                  <div class="repository-top">
+                    <div class="repository-name-line">
+                      <h2><RepositoryRouteLink class="repository-link" href={path}><span class="repository-owner">{owner}/</span>{name}</RepositoryRouteLink></h2>
+                    </div>
+                    <p class="repository-description">{summary ?? t.descriptionUnavailable}</p>
+                    <div class="repository-meta">
+                      {subjectLabel && <span class="repository-subject">{subjectLabel[locale]}</span>}
+                      {language && <span class="repo-language">{language}</span>}
+                      {license && <span class="repo-license">{license}</span>}
+                    </div>
+                    {highlights.length > 0 && (
+                      <dl class="repository-highlights">
+                        {highlights.map(({ field, text }) => (
+                          <div>
+                            <dt>{highlightLabels[field]}</dt>
+                            <dd>{text}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    <RepositoryLinks repository={repository} locale={locale} />
+                  </div>
+                  {(stars !== null || entry?.stars != null) && <div class="repository-foot">
+                    <div class="repository-insights">
+                      {!isTrending && repository.stars !== null && <StarSparkline locale={locale} repository={repository} />}
+                      <dl class="repository-stats repository-row-stats">
+                        {isTrending && entry?.stars != null && (
+                          <div class="period-stars"><dt>{periodStarsLabel[view]}</dt><dd>+{number(entry.stars, locale)}</dd></div>
+                        )}
+                        {stars !== null && <div><dt>{isTrending ? t.totalStars : t.stars}</dt><dd>{number(stars, locale)}</dd></div>}
+                        {!isTrending && forks !== null && <div><dt>{t.forks}</dt><dd>{number(forks, locale)}</dd></div>}
+                        {growth !== null && (
+                          <div class="metric-growth" data-direction={growth > 0 ? 'up' : growth < 0 ? 'down' : 'flat'}>
+                            <dt><abbr title={growthWindow}>{t.growth}</abbr></dt><dd>{growthLabel}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
+                    {stars !== null && <button type="button" class="button compare-repository" data-compare aria-pressed="false" aria-label={`${t.compare} ${owner}/${name}`} hidden>{t.compare}</button>}
+                  </div>}
+                  {stars !== null && forks !== null && observedAt !== null && <template>
+                    <tr>
+                      <th scope="row"><RepositoryRouteLink href={path}>{owner}/{name}</RepositoryRouteLink></th>
+                      <td>{language ?? t.unknownLanguage}</td>
+                      <td>{license ?? t.unknownLicense}</td>
+                      <td>{number(stars, locale)}</td>
+                      <td>{number(forks, locale)}</td>
+                      {hasGrowth && <td>{growthLabel}</td>}
+                      <td><time datetime={observedAt}>{dateTime(observedAt, locale)}</time></td>
+                    </tr>
+                  </template>}
+                </article>
+              );
+            })}
+          </div>
+          <div class="catalog-pagination">
+            <button type="button" class="button" aria-controls="catalog-list" data-load-more hidden>{t.moreRepositories}</button>
+          </div>
+          <div class="empty-state" data-no-results hidden>
+            <p class="empty-title">{t.noResults}</p>
+            <p class="empty-description">{t.noResultsDescription}</p>
+            {isTrending && <a href={localizedPath(locale, paths.all)} data-catalog-destination>{t.searchAllRepositories}</a>}
+          </div>
+          <button type="button" class="button comparison-jump" aria-controls="compare-heading" data-jump-to-comparison hidden>
+            {t.compareHeading}<span aria-hidden="true">↑</span>
+          </button>
+        </div>
+      </div>
+    ) : (
+      <div class="container empty-catalog">
+        <div class="empty-state">
+          <p class="empty-title">{isTrending ? t.trendingEmpty : t.emptyTitle}</p>
+        </div>
+      </div>
+    )}
+  </section>
+  <script src="../scripts/catalog.ts"></script>
+</Site>
+
+<style is:global>
+  .empty-catalog { margin-block-start: 1.5rem; }
+
+  .catalog-workspace {
+    display: grid;
+    grid-template-columns: clamp(12.25rem, 18vw, 14.35rem) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1rem, 2.25vw, 1.85rem);
+    margin-block-start: clamp(1.3rem, 2.8vw, 2.2rem);
+  }
+
+  .catalog-workspace .catalog-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--panel-radius);
+    background: var(--surface);
+  }
+
+  .catalog-workspace .catalog-controls:not(:has(.filter-fields:not([hidden]))) {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .filter-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0;
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 690;
+    letter-spacing: -0.035em;
+  }
+
+  .filter-lens {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    background:
+      radial-gradient(circle at 30% 25%, var(--accent) 0 14%, transparent 19%),
+      radial-gradient(circle at 68% 76%, var(--accent) 0 14%, transparent 19%),
+      linear-gradient(var(--control-line), var(--control-line)) center 25% / 100% 1px no-repeat,
+      linear-gradient(var(--control-line), var(--control-line)) center 76% / 100% 1px no-repeat;
+  }
+
+  .catalog-controls .control input:not([type="checkbox"]),
+  .catalog-controls .control select,
+  .catalog-toolbar select {
+    min-height: 2.75rem;
+    border-color: var(--control-line);
+    border-radius: 0.55rem;
+    background: var(--page);
+    font-size: 0.86rem;
+  }
+
+  .catalog-controls .control input:hover,
+  .catalog-controls .control select:hover,
+  .catalog-toolbar select:hover { border-color: var(--accent); }
+
+  .catalog-controls .search-icon { inset-block-start: 0.95rem; }
+  .subject-filters { display: grid; gap: 0.95rem; min-width: 0; }
+  .subject-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .subject-legend {
+    margin: 0 0 0.3rem;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 630;
+  }
+
+  .subject-options { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+  .subject-option { display: block; position: relative; min-width: 0; cursor: pointer; }
+  .subject-option > span {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.6rem;
+    padding: 0.35rem 0.58rem;
+    border: 1px solid transparent;
+    border-radius: 0.48rem;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+    line-height: 1.3;
+  }
+
+  .subject-option small {
+    margin-inline-start: auto;
+    color: inherit;
+    font: 500 0.72rem/1.2 var(--mono);
+  }
+
+  .subject-option:hover > span { background: var(--surface-subtle); color: var(--text); }
+  .subject-option input:checked + span {
+    border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+    background: var(--accent-subtle);
+    color: var(--accent-strong);
+    font-weight: 700;
+  }
+  .subject-option input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .subcategory-field .subject-options { flex-flow: row wrap; gap: 0.3rem; }
+  .subcategory-field .subject-option > span {
+    min-height: 2.25rem;
+    padding: 0.29rem 0.47rem;
+    border-color: var(--line);
+    font-size: 0.79rem;
+  }
+
+  .catalog-controls .filter-options {
+    justify-content: flex-start;
+    min-height: 2.75rem;
+    padding-inline: 0.6rem;
+    border-radius: 0.5rem;
+    border-color: var(--line);
+    background: var(--surface-subtle);
+    font-size: 0.82rem;
+  }
+  .catalog-controls .filter-options:hover { border-color: var(--control-line); }
+  .catalog-controls .filter-options[aria-expanded="true"] { background: var(--accent-subtle); }
+  .catalog-controls .filter-options::after { margin-inline-start: auto; }
+  .catalog-controls .filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.15rem 0 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .catalog-workspace .catalog-toolbar {
+    align-items: center;
+    min-height: 2.75rem;
+    margin: 0 0 0.85rem;
+    gap: 0.4rem 0.9rem;
+  }
+  .catalog-toolbar .sort-control select { font-weight: 600; }
+
+  .applied-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: -0.15rem 0 1rem;
+  }
+  .applied-filters button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    min-height: 2.2rem;
+    padding: 0.23rem 0.64rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+    border-radius: 0.5rem;
+    background: var(--accent-subtle);
+    color: var(--accent-strong);
+    font-size: 0.81rem;
+    font-weight: 580;
+  }
+  .applied-filters button:hover { border-color: var(--accent); }
+  .applied-filters [data-filter-value] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .filter-x { flex: none; font-size: 1.05rem; line-height: 1; }
+  .results-title { display: flex; flex-wrap: wrap; gap: 0.28rem 0.72rem; align-items: baseline; }
+  .results-title h2 {
+    margin: 0;
+    font-size: clamp(1.1rem, 1.9vw, 1.4rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.038em;
+  }
+  .results-title .result-count { margin: 0; font-size: 0.82rem; font-weight: 550; }
+
+  html:has(.comparison-jump:not([hidden])) {
+    --comparison-clearance: calc(4.35rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-block-end: var(--comparison-clearance);
+  }
+
+  .catalog-results:has(.comparison-jump:not([hidden])) { padding-block-end: var(--comparison-clearance); }
+
+  .comparison-jump {
+    position: fixed;
+    z-index: 2;
+    inset-inline-end: calc(0.75rem + env(safe-area-inset-right, 0px));
+    inset-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    min-height: 2.75rem;
+    border-color: var(--accent);
+    box-shadow: 0 0.35rem 1.1rem color-mix(in srgb, var(--page) 55%, transparent);
+  }
+
+  .sky-catalog .catalog-list {
+    gap: 0.72rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .sky-catalog:not([data-view="all"]) .catalog-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  }
+
+  .sky-catalog .catalog-list .repository-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 14rem);
+    grid-template-areas: "repository metrics";
+    align-items: stretch;
+    gap: 0.6rem 1.15rem;
+    padding: clamp(0.9rem, 1.6vw, 1.22rem);
+    border: 1px solid var(--line);
+    border-radius: var(--panel-radius);
+    background: var(--surface);
+  }
+
+  .catalog-list[data-card-click] .repository-row { cursor: pointer; }
+  .catalog-list[data-card-click] .repository-description,
+  .catalog-list[data-card-click] .repository-highlights { cursor: text; }
+
+  .sky-catalog .catalog-list .repository-row[data-source-rank] {
+    grid-template-columns: 2.35rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "rank repository" "metrics metrics";
+    column-gap: 0.82rem;
+  }
+
+  .sky-catalog .catalog-list .repository-row[data-source-rank="1"] {
+    border-color: color-mix(in srgb, var(--amber) 32%, var(--line));
+    background: linear-gradient(126deg, color-mix(in srgb, var(--amber) 7%, var(--surface)), var(--surface) 52%);
+  }
+
+  .sky-catalog .catalog-list .repository-row:hover,
+  .sky-catalog .catalog-list .repository-row:focus-within {
+    border-color: var(--control-line);
+    background: var(--surface-subtle);
+  }
+  .sky-catalog .catalog-list .repository-row:has([data-compare][aria-pressed="true"]) {
+    border-color: var(--accent);
+    background: var(--accent-subtle);
+  }
+
+  .trending-rank { grid-area: rank; display: grid; align-self: start; gap: 0.28rem; }
+  .sky-catalog .catalog-list .trending-position {
+    align-self: start;
+    min-height: 2rem;
+    padding: 0.3rem 0.18rem;
+    border: 1px solid var(--line);
+    border-radius: 0.42rem;
+    background: var(--page);
+    color: var(--accent-strong);
+    font: 640 0.86rem/1.28 var(--mono);
+  }
+  .sky-catalog .catalog-list .trending-position span[aria-hidden] { margin-inline-end: 0.1rem; }
+  .sky-catalog .catalog-list .repository-row[data-source-rank="1"] .trending-position {
+    border-color: color-mix(in srgb, var(--amber) 48%, var(--line));
+    background: color-mix(in srgb, var(--amber) 10%, var(--page));
+    color: var(--amber);
+  }
+  .trending-change {
+    display: block;
+    padding: 0.12rem 0.05rem;
+    border-radius: 0.3rem;
+    background: var(--surface-subtle);
+    color: var(--accent-strong);
+    font: 700 0.66rem/1.3 var(--mono);
+    text-align: center;
+  }
+  .trending-change[data-direction="up"] { color: var(--growth-up); }
+  .trending-change[data-direction="down"] { color: var(--growth-down); }
+
+  .sky-catalog .repository-top { align-content: start; gap: 0.44rem; }
+  .sky-catalog .repository-top h2 { font-size: clamp(1.14rem, 1.55vw, 1.44rem); line-height: 1.24; font-weight: 730; }
+  .sky-catalog .repository-owner {
+    display: block;
+    margin-block-end: 0.24rem;
+    color: var(--text-muted);
+    font: 510 0.74rem/1.25 var(--mono);
+    letter-spacing: 0;
+  }
+  .sky-catalog .repository-description {
+    display: block;
+    max-width: 69ch;
+    overflow: visible;
+    color: var(--text);
+    font-size: 0.92rem;
+    line-height: 1.56;
+  }
+  .sky-catalog .repository-meta { align-items: center; gap: 0.24rem 0.62rem; font-size: 0.75rem; }
+  .repository-subject {
+    padding: 0.09rem 0.4rem;
+    border-radius: 0.32rem;
+    background: var(--accent-subtle);
+    color: var(--accent-strong);
+    font-weight: 660;
+  }
+
+  .repository-highlights {
+    display: grid;
+    justify-self: stretch;
+    gap: 0.46rem;
+    min-width: 0;
+    margin: 0.3rem 0 0.06rem;
+    padding: 0.62rem 0 0;
+    border-block-start: 1px solid var(--line);
+  }
+  .repository-highlights > div {
+    display: grid;
+    grid-template-columns: minmax(4.75rem, 23%) minmax(0, 1fr);
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    line-height: 1.47;
+  }
+  .repository-highlights dt { color: var(--text); font-weight: 660; }
+  .repository-highlights dd { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+
+  .repository-top .repository-links {
+    gap: 0.04rem 0.72rem;
+    font-size: 0.79rem;
+  }
+  .repository-top .repository-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.27rem;
+    min-height: 2.15rem;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  .repository-top .repository-links .fork-link { color: var(--accent); }
+  .repository-top .repository-links a:hover { color: var(--accent-strong); text-decoration: underline; }
+
+  .repository-foot {
+    grid-area: metrics;
+    display: grid;
+    align-content: start;
+    justify-items: end;
+    gap: 0.65rem;
+    min-width: 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 1px solid var(--line-soft);
+  }
+
+  .repository-row[data-source-rank] .repository-foot {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    margin-block-start: 0.1rem;
+    padding: 0.55rem 0 0;
+    border: 0;
+    border-block-start: 1px solid var(--line);
+  }
+
+  .sky-catalog .catalog-list .repository-insights {
+    grid-area: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: end;
+    gap: 0.4rem;
+  }
+  .sky-catalog .repository-row[data-source-rank] .repository-insights { justify-items: start; }
+  .sky-catalog .repository-trend { width: min(100%, 5rem); }
+  .sky-catalog .repository-trend figcaption { font-size: 0.68rem; }
+
+  .sky-catalog .catalog-list .repository-row-stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.38rem 0.92rem;
+    text-align: end;
+  }
+  .sky-catalog .catalog-list .repository-row[data-source-rank] .repository-row-stats { justify-content: start; text-align: start; }
+  .sky-catalog .catalog-list .repository-row-stats dt { font-size: 0.72rem; }
+  .sky-catalog .catalog-list .repository-row-stats dd { font-size: 1rem; line-height: 1.38; }
+  .sky-catalog .catalog-list .period-stars dd { color: var(--growth-up); }
+
+  .sky-catalog .catalog-list .compare-repository {
+    min-height: 2.35rem;
+    justify-self: end;
+    padding-inline: 0.64rem;
+    border-color: var(--line);
+    border-radius: 0.44rem;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.77rem;
+  }
+  .sky-catalog .catalog-list .compare-repository:hover,
+  .sky-catalog .catalog-list .compare-repository[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-subtle);
+    color: var(--accent-strong);
+  }
+  [data-no-results] [data-catalog-destination] { display: inline-block; margin-block-start: 0.6rem; }
+
+  @media (max-width: 54rem) {
+    .catalog-workspace { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-block-start: 1rem; }
+    .catalog-workspace .catalog-controls,
+    .catalog-workspace .catalog-controls:not(:has(.filter-fields:not([hidden]))) {
+      position: relative;
+      top: auto;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.62rem;
+      padding: 0.76rem;
+    }
+    .filter-heading { display: none; }
+    .catalog-controls .search-control { grid-column: 1; grid-row: 1; }
+    .catalog-controls .filter-options { grid-column: 2; grid-row: 1; gap: 0.58rem; white-space: nowrap; }
+    .subject-filters { grid-column: 1 / -1; gap: 0.55rem; }
+    .subject-legend { margin-block-end: 0.26rem; }
+    .subject-options,
+    .subcategory-field .subject-options {
+      flex-flow: row nowrap;
+      gap: 0.3rem;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      scrollbar-width: thin;
+      padding-block-end: 0.18rem;
+    }
+    .subject-option { flex: none; }
+    .subject-option > span, .subcategory-field .subject-option > span {
+      min-height: 2.5rem;
+      padding: 0.32rem 0.6rem;
+      border-color: var(--line);
+      font-size: 0.78rem;
+    }
+    .catalog-controls .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 42rem) {
+    .sky-catalog .catalog-list .repository-row {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "repository" "metrics";
+      gap: 0.64rem;
+    }
+    .sky-catalog .catalog-list .repository-row[data-source-rank] {
+      grid-template-columns: 2rem minmax(0, 1fr);
+      column-gap: 0.56rem;
+    }
+    .sky-catalog .catalog-list .trending-position { min-height: 1.8rem; padding-inline: 0.1rem; font-size: 0.8rem; }
+    .sky-catalog .repository-foot {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      justify-items: start;
+      padding: 0.55rem 0 0;
+      border: 0;
+      border-block-start: 1px solid var(--line);
+    }
+    .sky-catalog .catalog-list .repository-insights { justify-items: start; }
+    .sky-catalog .catalog-list .repository-row-stats { justify-content: start; text-align: start; }
+    .sky-catalog .repository-trend { width: min(100%, 4.8rem); }
+    .results-title { gap: 0.28rem 0.43rem; }
+  }
+
+  @media (forced-colors: active) {
+    .subject-option input:checked + span { border: 2px solid Highlight; }
+    .sky-catalog .catalog-list .repository-row:has([data-compare][aria-pressed="true"]) { border-color: Highlight; }
+  }
+</style>

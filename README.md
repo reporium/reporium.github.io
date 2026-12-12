@@ -38,9 +38,169 @@ The public website is hosted on GitHub Pages.
 
 All project identifiers must use lowercase `reporium`.
 
-The project is currently in the planned implementation stage.
-The features described in this document are implementation
-requirements, not claims of completed functionality.
+This public repository contains the Astro website and its GitHub Pages
+workflow. The Korean and English catalogs and static repository detail
+templates are implemented. The checked-in catalog is empty until an
+authorized export provides observations.
+
+The separate private application discovers repositories through GitHub
+Trending and REST search, stores direct observations in PostgreSQL, and
+refreshes a verified local Astro release after each 15-minute collection.
+File analysis proceeds independently, one repository at a time. Completed
+file graphs and newly verified fork links can update the local release
+between collection runs.
+The home page shows the latest recorded daily GitHub Trending snapshot.
+Use the Weekly and Monthly tabs to switch to `/weekly/` and `/monthly/`.
+Each period preserves GitHub's rank order and displays the time at which
+the snapshot was collected. A repository's rank movement uses the previous
+observation in the same period, matched by GitHub repository ID. The site
+labels a new entry only when the previous observation was complete. Ranked
+projects receive a detail page as soon as
+their public identity is known. The private app collects their observations,
+then the detail fills in as the introduction and file connections finish.
+Each ranking shows the period star count when GitHub reports it.
+The searchable tracked catalog is available
+at `/repositories/`. The same pages are available under `/en/`.
+
+The observatory view opens in night mode and remembers an explicit light
+or dark theme. The repository map on each Trending page gives direct
+access to up to four results. The list shows the upstream owner, repository
+name, and original GitHub rank. It updates with the filters and sort order.
+The orbital illustration marks the same
+shortcuts on wide screens. The map starts collapsed on narrow screens when
+JavaScript is available, and its disclosure works with a keyboard.
+
+The period pages and full catalog support two levels of subject filters.
+Select a field such as AI or Security, then narrow it to a subject such
+as Codex, Claude, or Blue Team. Filters combine with text search and
+language, license, GitHub topic, minimum stars, available analysis or file
+connections, and managed forks. Additional subjects include RAG, model
+fine-tuning, identity, software supply chains, editors, CI/CD, data
+pipelines, and self-hosting.
+A link such as `/repositories/?category=ai&subcategory=codex` opens a
+filtered view in a static Pages deployment. Repository details link back
+to the matching subjects in the catalog. Selected filters appear above
+the results and can be removed individually. The URL preserves the
+shareable search, filters, and sort order. Switching languages keeps
+the applicable filters. Browser history also restores the expanded list
+and comparison selections when returning to the page.
+
+Astro derives these classifications at build time from the exported
+repository metadata and project descriptions. A repository may belong
+to several fields. Entries without matching evidence remain available
+in the unfiltered catalog. The bilingual labels and matching rules live
+in `src/lib/taxonomy.ts`.
+
+The private app generates Korean and English repository introductions
+with local Ollama. Ranking and catalog cards show the available purpose,
+feature and architecture excerpts inline. Both languages are indexed for
+search. Select the repository name or click the card to open its detail in
+the current tab. The detail shows the project's purpose, features,
+architecture, and known limitations when a validated analysis is available.
+The source commit links to GitHub.
+Short descriptions and comparable project metadata informed the content
+hierarchy. [GitHub Trending](https://github.com/trending) ·
+[OpenAlternative](https://openalternative.co/).
+A period star count appears when the corresponding GitHub Trending snapshot
+provides one. Links to GitHub upstream repositories, forks, and source files
+open in a new tab. A verified managed fork adds a second link under the
+`reporium` account. The search filters include repositories with such
+a fork at `/repositories/?forked=1`. The `/analysis/` and
+`/en/analysis/` URLs list searchable introductions and feature excerpts.
+Their repository links jump directly to the introduction in the current
+tab. Search stays in place on return and when switching languages.
+
+Separate star and fork charts share the latest 30 calendar days in
+Asia/Seoul ending on the published snapshot date. Each point uses the
+last available observation of its metric that day. Days without an
+observation stay empty. The daily table exposes recorded counts, and
+the change labels compare the first and last recorded days in the window.
+
+Each verified catalog build includes the latest exported file graph on
+both language versions of the repository detail, even when a written
+analysis is still pending. The file connections filter lists projects
+with confirmed references. If a scan found no internal references or
+no suitable files, the detail page shows that outcome.
+The diagram centers on one file or folder. Items on the incoming side
+reference that selection, and the outgoing side lists its targets.
+Selecting either side moves the focus to that item. On narrow screens
+the same flow reads from top to bottom. Opening a folder shows its
+connected files. Search by path or filter by relationship type. The full
+list of observed references can be expanded below the diagram. File roles
+appear when the analysis and diagram use the same commit. Each observed
+reference links to its exact source line. Documentation links are labeled
+separately from imports. The diagram reports the number of scanned files
+and marks partial results.
+
+Fork management runs in the separate private application. Reporting and
+automated GitHub Pages publication remain private application requirements.
+
+The `/archive/` and `/en/archive/` pages start with confirmed public copies
+under the `reporium` account. A fork row shows the available project
+introduction, language and license from its record. Search by these fields
+or by the fork or upstream name, and open the fork directly on GitHub.
+A confirmed copy can remain listed after its upstream leaves the catalog.
+The archive also includes saved repository versions and
+recent complete publication records. Each saved detail keeps its own description,
+counts, analysis and source-backed file graph while the upstream is public.
+A full publication record can be downloaded as JSON. The private
+application keeps the complete catalog history in PostgreSQL and provides
+`reporium archive list` and `reporium archive restore` for older records.
+Only releases still present when archiving was introduced can be imported.
+
+For local archive builds, set `REPORIUM_ARCHIVE_DIR` to the absolute path
+of the private application's sanitized archive export alongside
+`REPORIUM_CATALOG_PATH`. Astro validates identities and SHA-256 object
+checksums before building historical routes. The public archive defaults
+to a 4 MiB input budget, prioritizing each repository's latest saved
+version. The PostgreSQL archive retains older publications when the
+public byte budget is reached. Its configured capacity limit stops a
+new release before replacing a site whose content cannot be preserved.
+
+### Public website development
+
+Run the site locally with Node.js 24 LTS.
+
+```sh
+npm ci
+npm run dev
+```
+
+The Korean catalog is at `http://127.0.0.1:4321/` and the English catalog
+is at `http://127.0.0.1:4321/en/`. The dev server binds to loopback.
+Run the same verification used by the GitHub Pages workflow before
+publishing.
+
+```sh
+npm run check
+npm run lint
+npm test
+npm run build
+npm run verify:site
+```
+
+The verifier checks localized entry points, site-relative links and
+assets, common credential signatures, and the static artifact size.
+
+To preview actual observations, export a catalog from the separate
+private application and point Astro at the file's absolute path.
+
+```sh
+REPORIUM_CATALOG_PATH=/absolute/path/to/catalog.json npm run build
+npm run verify:site
+npm run preview
+```
+
+The catalog file is validated at build time. The same variable can be
+used with `npm run dev`. Restart the dev server or rebuild after a new
+export. With the variable unset, GitHub Actions uses the checked-in
+fixture in `src/data/catalog.json` for its tests. Local development uses
+the same fixture by default. The Pages build uses the packaged public
+snapshot described in the [deployment instructions](#201-deployment-target).
+
+The private scheduler stores its generated catalog and site together
+under `var/development/site/current/` in the private checkout. The local
+release can be previewed without rebuilding or changing this checkout.
 
 ## 2. Project Objectives
 
@@ -353,19 +513,18 @@ Mac mini is temporarily offline.
 | Git Operations | Git CLI |
 | GitHub Integration | REST API, GraphQL API |
 | Local AI | MLX and/or Ollama |
-| Frontend | Next.js |
+| Frontend | Astro static output |
 | Frontend Language | TypeScript |
-| UI Framework | Tailwind CSS |
-| UI Components | shadcn/ui |
-| Visualization | Recharts |
-| Search | Fuse.js |
-| Internationalization | next-intl |
+| UI Components | Astro components and CSS |
+| Visualization | SVG charts and observation tables |
+| Search | Browser-side text search and filters |
+| Internationalization | Typed Korean and English messages |
 | Deployment | GitHub Actions |
 | Public Hosting | GitHub Pages |
 | Infrastructure | Docker Compose |
 | macOS Service Management | launchd |
 | Backend Testing | Pytest |
-| Frontend Testing | Vitest |
+| Frontend Testing | Node.js test runner and artifact validation |
 | End-to-End Testing | Playwright |
 | Python Linting | Ruff |
 | Python Type Checking | mypy |
@@ -1507,45 +1666,75 @@ to GitHub Pages.
     Website: https://reporium.github.io/
     Deployment Source: GitHub Actions
 
-Use Next.js static export.
+Astro generates static HTML and assets in `dist/` with no project
+subpath. The checked-in configuration uses directory-style routes,
+with Korean at `/` and English at `/en/`.
 
-Required Next.js configuration:
+The [GitHub Pages workflow](.github/workflows/pages.yml) verifies builds on
+pull requests and pushes to `main`. Its Astro build expects the following
+public inputs in the candidate commit:
 
-```typescript
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
-  output: "export",
-  trailingSlash: true,
-  images: {
-    unoptimized: true,
-  },
-};
-
-export default nextConfig;
+```text
+data/catalog.json
+data/archive/index.json
+data/archive/objects/<repository-version-sha256>.json
+data/archive/releases/<catalog-sha256>.json
 ```
 
-This is an initial static-export configuration example.
+The archive index lists the objects and release manifests for this snapshot.
+A snapshot with no saved versions or releases needs only the index file in
+`data/archive/`. Only the build step
+sets `REPORIUM_CATALOG_PATH` and `REPORIUM_ARCHIVE_DIR` to those paths in
+the checkout. A missing input, a catalog schema error or a mismatched
+repository object checksum stops the build before upload. The workflow
+uploads the verified `dist/` directory. Local database files, credentials
+and the private application stay outside the public checkout.
 
-Adapt routing and image handling to the actual implementation.
+To publish an approved revision, set
+**Settings → Pages → Source** to **GitHub Actions** and configure the
+`github-pages` environment to allow deployments from `main`. Enable both
+repository Actions variables `REPORIUM_WRITES_ENABLED` and
+`REPORIUM_PAGES_PUBLISH_ENABLED` with the value `true` after validating
+the artifact. Pushes to `main` then publish following successful verification.
+For a release already on `main`, run the workflow manually from that branch.
+Pull requests verify the build without publishing it.
 
-Do not configure a `/reporium` base path.
+The deploy job uses a single concurrency group and checks that its
+revision still matches the current `main` tip. The publication interval,
+snapshot freshness policy, and shared GitHub write budget belong to the
+future private publisher.
 
 ### 20.2 Static Website Requirements
 
 The public website must not require:
 
 - Runtime server-side rendering
-- Next.js server actions
+- Runtime server actions
 - Public backend APIs
 - Runtime PostgreSQL connections
 - Runtime Redis connections
 - Runtime AI inference
 - Browser-exposed GitHub credentials
 
-Generate versioned static JSON assets from PostgreSQL.
+The Pages build reads the sanitized export in `data/catalog.json` at
+build time. The private exporter must produce only fields accepted by
+`src/lib/catalog.ts`, with real observations in chronological order.
+The catalog includes stable repository IDs, a UTC export timestamp,
+rolling ranking settings and coverage, and localized public text.
+Bilingual descriptions and summaries are optional. When provided, both
+translations are required and an AI summary must include its source
+commit. The website renders repository text as escaped text.
 
-Use:
+The initial export has no observations. The default ranking measures
+net star change over 24 hours using the real baseline closest to
+24 hours before each repository's latest observation, within two hours
+of that target. Ties between baselines favor the earlier sample. A
+repository without a valid baseline has no measured growth. Coverage is
+the number of exported repositories with that baseline divided by the
+tracked eligible population. The catalog and detail pages display
+timestamps in `Asia/Seoul`.
+
+As the private exporter and public archives grow, use:
 
 - Paginated repository indexes
 - Partitioned ranking datasets
@@ -1567,8 +1756,8 @@ Use:
 8. Run publication validation.
 9. Check artifact size.
 10. Scan for credential leakage.
-11. Push sanitized output to the deployment repository.
-12. Trigger the trusted GitHub Pages workflow.
+11. Push sanitized output to the deployment repository's `main` branch.
+12. Let that push trigger the trusted GitHub Pages workflow.
 13. Verify the resulting deployment.
 
 Bootstrap the trusted workflow in the public repository.
@@ -1723,6 +1912,14 @@ repository retrieval.
 
 ## 23. Project Directory Structure
 
+This public deployment repository keeps the Astro app in `src/`, its
+static assets in `public/`, verification tools in `scripts/` and
+`tests/`, and its Pages workflow in `.github/workflows/`. Build output
+is generated locally into `dist/`.
+
+The following is the planned layout for the separate private application
+and its build and export tooling.
+
     reporium/
     ├── README.md
     ├── AGENTS.md
@@ -1778,12 +1975,10 @@ repository retrieval.
     │   └── main.py
     ├── migrations/
     ├── frontend/
-    │   ├── app/
-    │   ├── components/
-    │   ├── lib/
-    │   ├── messages/
-    │   │   ├── en.json
-    │   │   └── ko.json
+    │   ├── src/
+    │   │   ├── pages/
+    │   │   ├── components/
+    │   │   └── lib/
     │   ├── public/
     │   └── package.json
     ├── deployment/
@@ -2101,7 +2296,7 @@ and strictly bounded test scope.
 
 ### Phase 6: Public Website
 
-- Implement Next.js static export.
+- Generate the public website with Astro static output.
 - Implement bilingual UI.
 - Implement ranking pages.
 - Implement repository detail pages.
@@ -2154,6 +2349,10 @@ The initial production release is complete when:
 - No mandatory paid external services are required.
 
 ## 30. Official References
+
+Astro deployment on GitHub Pages:
+
+https://docs.astro.build/en/guides/deploy/github/
 
 GitHub REST API:
 

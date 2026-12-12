@@ -1,0 +1,38 @@
+---
+import { messages, number, type Locale } from '../lib/i18n';
+import RepositoryRouteLink from './RepositoryRouteLink.astro';
+
+interface Props {
+  locale: Locale;
+  points: { owner: string; name: string; href: string; position: number }[];
+}
+
+const { locale, points } = Astro.props;
+const label = messages[locale].trendingMap;
+// These slots align the shortcuts with the orbit illustration.
+const slots = [{ x: 0.5, y: -0.42 }, { x: 0.82, y: -0.15 }, { x: 0.69, y: 0.24 }, { x: 0.15, y: 0.2 }];
+const visible = points.slice(0, slots.length);
+---
+<details class="sky-map" open>
+  <summary class="sky-caption">{label}</summary>
+  <nav class="sky-chart" aria-label={label} data-sky-chart>
+    <div class="sky-orbit" aria-hidden="true"></div>
+    <div class="sky-roster">
+      {visible.map(({ owner, name, href, position }, index) => {
+        const rank = `#${number(position, locale)}`;
+        const project = `${rank} · ${owner}/${name}`;
+        return <RepositoryRouteLink class="sky-point" href={href} title={project}
+          aria-label={project} data-sky-point
+          data-sky-leader={position === 1 ? '' : undefined}>
+          <span class="sky-pin" style={`--pin-x:${slots[index].x};--pin-y:${slots[index].y}`} aria-hidden="true"></span>
+          <span class="sky-point-rank" data-sky-rank>{rank}</span>
+          <span class="sky-point-name">
+            <small data-sky-owner>{owner}</small>
+            <strong data-sky-name>{name}</strong>
+          </span>
+          <span class="sky-point-arrow" aria-hidden="true">→</span>
+        </RepositoryRouteLink>;
+      })}
+    </div>
+  </nav>
+</details>
