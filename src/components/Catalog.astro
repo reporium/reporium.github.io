@@ -80,7 +80,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
   if (current === undefined || baseline === undefined) return;
   const prefix = scope ? `${scope} · ` : '';
   if (current === baseline) {
-    if (isDaily) return { direction: 'unchanged', badge: t.trendingRankSame, label: `${prefix}${t.trendingRankUnchanged}` };
+    if (isDaily) return { direction: 'unchanged', badge: '-', label: `${prefix}${t.trendingRankUnchanged}` };
     return;
   }
   if (baseline === null) return { direction: 'new', badge: 'NEW', label: `${prefix}${t.trendingNewEntry}` };

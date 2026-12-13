@@ -238,8 +238,7 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.doesNotMatch(trendingOnly, /data-(compare|stars|observed)|<template>/);
     const unchanged = daily.match(/<article[^>]+data-repository="third"[\s\S]*?<\/article>/)?.[0];
     assert.ok(unchanged);
-    assert.match(unchanged, /class="trending-change" data-direction="unchanged"/);
-    assert.ok(unchanged.includes(prefix ? '>Same</span>' : '>유지</span>'));
+    assert.match(unchanged, /class="trending-change" data-direction="unchanged"[^>]*><span aria-hidden="true">-<\/span>/);
     assert.ok(unchanged.includes(prefix
       ? '<span class="visually-hidden">Compared with yesterday’s ranking · Rank unchanged</span>'
       : '<span class="visually-hidden">어제 순위 대비 · 순위 유지</span>'));
