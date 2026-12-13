@@ -115,9 +115,14 @@ test('period pages publish the upstream order and bilingual repository introduct
       assert.ok(atlas, 'the astronomical scene is visible even before JavaScript runs');
       assert.match(atlas, /aria-hidden="true"/);
       assert.match(atlas, /focusable="false"/);
-      assert.match(atlas, /data-sky-orbits/);
+      assert.match(atlas, /data-sky-orbit-tracks/);
       assert.match(atlas, /data-sky-constellation/);
       assert.match(atlas, /data-sky-star/);
+      const backOrbit = atlas.indexOf('data-sky-orbit-back');
+      const globe = atlas.indexOf('data-sky-globe');
+      const frontOrbit = atlas.indexOf('data-sky-orbit-front');
+      assert.ok(backOrbit !== -1 && backOrbit < globe && globe < frontOrbit,
+        'the static map renders the globe between the back and front orbit paths');
       const chart = sceneMarkup.match(/<nav class="sky-chart"[^>]*>[\s\S]*?<\/nav>/)?.[0];
       assert.ok(chart);
       assert.match(chart, /aria-labelledby="repository-map-title"/);
@@ -143,6 +148,10 @@ test('period pages publish the upstream order and bilingual repository introduct
       assert.match(link, new RegExp(`data-sky-rank[^>]*>#${index + 1}<`));
       assert.match(link, new RegExp(`data-sky-owner[^>]*>${owner}<`));
       assert.match(link, new RegExp(`data-sky-name[^>]*>${name}<`));
+      const pin = link.match(/<span\b(?=[^>]*\bdata-sky-pin\b)[^>]*>/)?.[0];
+      assert.ok(pin, 'every projected pin belongs to its named repository link');
+      assert.match(pin, /aria-hidden="true"/);
+      assert.match(pin, /--pin-x:[^;]+;\s*--pin-y:[^;]+;\s*--pin-scale:/);
       assert.equal(link.includes('data-sky-leader'), index === 0);
       assert.doesNotMatch(link, /target=|new-tab-description/);
     }

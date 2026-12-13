@@ -74,8 +74,9 @@ or dark theme. The repository map on each Trending page gives direct
 access to up to four results. The list shows the upstream owner, repository
 name, and original GitHub rank. It updates with the filters and sort order.
 The map stays visible at all screen widths and shows an empty state when
-there are no matching repositories. Its abstract star chart varies on each
-page load and whenever an open page receives a new ranking observation.
+there are no matching repositories. The star chart projects its orbits and
+repository markers in perspective. The view and marker positions vary on
+each page load and whenever an open page receives a new ranking observation.
 
 The period pages and full catalog support two levels of subject filters.
 Select a field such as AI or Security, then narrow it to a subject such

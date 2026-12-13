@@ -1,5 +1,6 @@
 ---
 import { messages, number, type Locale } from '../lib/i18n';
+import { orbitPinStyle, staticOrbit } from '../lib/orbit-appearance';
 import RepositoryRouteLink from './RepositoryRouteLink.astro';
 
 interface Props {
@@ -9,34 +10,42 @@ interface Props {
 
 const { locale, points } = Astro.props;
 const { trendingMap, trendingMapEmpty } = messages[locale];
-// These slots align the shortcuts with the orbit illustration.
-const slots = [{ x: 0.5, y: -0.42 }, { x: 0.82, y: -0.15 }, { x: 0.69, y: 0.24 }, { x: 0.15, y: 0.2 }];
-const visible = points.slice(0, slots.length);
-
-const stars = [
-  [36, 86], [40, 67], [54, 53], [67, 56], [78, 29],
-  [24, 78], [32, 113], [44, 126], [51, 143], [62, 102], [71, 123], [75, 152],
-  [93, 157], [104, 128], [116, 140], [132, 118], [149, 117], [153, 91],
-  [141, 68], [126, 72], [122, 48], [108, 40], [95, 52], [94, 25],
-];
+const visible = points.slice(0, staticOrbit.pins.length);
 ---
 <section class="sky-map" aria-labelledby="repository-map-title" data-sky-map>
   <h2 class="sky-caption" id="repository-map-title">{trendingMap}</h2>
   <div class="sky-plot">
     <svg class="sky-atlas" viewBox="0 0 180 180" aria-hidden="true" focusable="false" data-sky-atlas>
+      <defs>
+        <radialGradient id="sky-globe-shading" cx="31%" cy="24%" r="76%">
+          <stop offset="0" stop-color="color-mix(in srgb, var(--text) 62%, currentColor)" />
+          <stop offset="0.29" stop-color="currentColor" />
+          <stop offset="0.72" stop-color="color-mix(in srgb, currentColor 22%, var(--page))" />
+          <stop offset="1" stop-color="var(--page)" />
+        </radialGradient>
+      </defs>
       <circle class="sky-horizon" cx="90" cy="90" r="83" />
-      <circle class="sky-graticule" cx="90" cy="90" r="62" />
-      <path class="sky-graticule" d="M90 7v166M7 90h166" />
-      <g class="sky-orbits" transform="rotate(-32 90 90)" data-sky-orbits>
-        <ellipse cx="90" cy="90" rx="74" ry="40" />
-        <ellipse cx="90" cy="90" rx="54" ry="24" />
-      </g>
-      <path class="sky-constellation" d="M36 86 L40 67 L54 53 L67 56 L78 29" data-sky-constellation />
+      <path class="sky-graticule" d="M90 8v164M8 90h164" />
+      <path class="sky-constellation" d={staticOrbit.constellation} data-sky-constellation />
       <g class="sky-stars">
-        {stars.map(([x, y], index) => <circle cx={x} cy={y} r={index < 5 ? 1.6 : 1} opacity={index < 5 ? 0.8 : 0.48} data-sky-star />)}
+        {staticOrbit.stars.map(({ x, y, radius, opacity }) => (
+          <circle cx={x.toFixed(1)} cy={y.toFixed(1)} r={radius.toFixed(2)} opacity={opacity.toFixed(2)} data-sky-star />
+        ))}
       </g>
-      <path class="sky-flare" d="M0 -6 1.4 -1.4 6 0 1.4 1.4 0 6 -1.4 1.4 -6 0 -1.4 -1.4Z" transform="translate(138 49)" data-sky-flare />
-      <circle class="sky-core" cx="90" cy="90" r="3" />
+      <g data-sky-orbit-tracks>
+        <g class="sky-orbits sky-orbit-back">
+          {staticOrbit.tracks.map(track => <path d={track.back} data-sky-orbit-back />)}
+        </g>
+        <circle class="sky-globe" cx="90" cy="90" r="37" fill="url(#sky-globe-shading)" stroke="currentColor" stroke-opacity="0.5" data-sky-globe />
+        <g class="sky-globe-grid" transform={staticOrbit.globeTilt}
+          fill="none" stroke="currentColor" stroke-opacity="0.38" stroke-width="0.65" data-sky-globe-grid>
+          <ellipse cx="90" cy="90" rx="36.5" ry="13.5" />
+          <ellipse cx="90" cy="90" rx="16" ry="36.5" />
+        </g>
+        <g class="sky-orbits sky-orbit-front">
+          {staticOrbit.tracks.map(track => <path d={track.front} data-sky-orbit-front />)}
+        </g>
+      </g>
     </svg>
     {visible.length > 0 && (
       <nav class="sky-chart" aria-labelledby="repository-map-title" data-sky-chart>
@@ -46,7 +55,7 @@ const stars = [
           return <RepositoryRouteLink class="sky-point" href={href} title={project}
             aria-label={project} data-sky-point
             data-sky-leader={position === 1 ? '' : undefined}>
-            <span class="sky-pin" style={`--pin-x:${slots[index].x};--pin-y:${slots[index].y}`} aria-hidden="true"></span>
+            <span class="sky-pin" style={orbitPinStyle(staticOrbit.pins[index])} aria-hidden="true" data-sky-pin></span>
             <span class="sky-point-rank" data-sky-rank>{rank}</span>
             <span class="sky-point-name">
               <small data-sky-owner>{owner}</small>
