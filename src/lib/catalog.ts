@@ -61,11 +61,14 @@ export type TrendingEntry = {
   owner?: string;
   name?: string;
   previousPosition?: number | null;
+  previousSamplePosition?: number | null;
 };
 
 export type TrendingSnapshot = {
   observedAt: string;
+  comparisonBasis?: "calendar";
   previousObservedAt?: string;
+  previousSampleObservedAt?: string;
   entries: TrendingEntry[];
   sourceCount?: number;
   incomplete?: boolean;
@@ -380,25 +383,40 @@ function parseRanking(value: unknown): Ranking {
 function parseTrending(value: unknown, ids: ReadonlySet<string>, generatedTime: number): NonNullable<Catalog["trending"]> {
   const fields = object(value, "trending", [], trendingPeriods);
   const trending: NonNullable<Catalog["trending"]> = {};
+  const baselineFields = [
+    ["previousObservedAt", "previousPosition"],
+    ["previousSampleObservedAt", "previousSamplePosition"],
+  ] as const;
   for (const period of trendingPeriods) {
     if (!Object.hasOwn(fields, period)) continue;
     const path = `trending.${period}`;
-    const snapshot = object(fields[period], path, ["observedAt", "entries"], ["sourceCount", "incomplete", "previousObservedAt"]);
+    const snapshot = object(fields[period], path, ["observedAt", "entries"], [
+      "sourceCount", "incomplete", "comparisonBasis", ...baselineFields.map(([observed]) => observed),
+    ]);
     const observedAt = timestamp(snapshot.observedAt, `${path}.observedAt`);
     if (Date.parse(observedAt) > generatedTime) {
       return invalid(`${path}.observedAt`, "a ranking observation through generatedAt");
     }
-    const previousObservedAt = Object.hasOwn(snapshot, "previousObservedAt")
-      ? timestamp(snapshot.previousObservedAt, `${path}.previousObservedAt`) : undefined;
-    if (previousObservedAt !== undefined && Date.parse(previousObservedAt) >= Date.parse(observedAt)) {
-      return invalid(`${path}.previousObservedAt`, "a ranking observation before observedAt");
+    const parsed: TrendingSnapshot = { observedAt, entries: [] };
+    if (Object.hasOwn(snapshot, "comparisonBasis")) {
+      if (snapshot.comparisonBasis !== "calendar") return invalid(`${path}.comparisonBasis`, "calendar");
+      parsed.comparisonBasis = snapshot.comparisonBasis;
     }
+    const baselines = baselineFields.map(([observed, rank]) => {
+      if (Object.hasOwn(snapshot, observed)) {
+        const baselineAt = timestamp(snapshot[observed], `${path}.${observed}`);
+        if (Date.parse(baselineAt) >= Date.parse(observedAt)) {
+          return invalid(`${path}.${observed}`, "a ranking observation before observedAt");
+        }
+        parsed[observed] = baselineAt;
+      }
+      return { observed, rank, positions: new Set<number>() };
+    });
     const seen = new Set<string>();
-    const baselinePositions = new Set<number>();
     let previousPosition = 0;
-    const entries = array(snapshot.entries, `${path}.entries`, MAX_REPOSITORIES).map((value, index) => {
+    parsed.entries = array(snapshot.entries, `${path}.entries`, MAX_REPOSITORIES).map((value, index) => {
       const item = `${path}.entries[${index}]`;
-      const fields = object(value, item, ["id", "position"], ["stars", "owner", "name", "previousPosition"]);
+      const fields = object(value, item, ["id", "position"], ["stars", "owner", "name", ...baselineFields.map(([, rank]) => rank)]);
       const id = identifier(fields.id, `${item}.id`, 128, REPOSITORY_ID);
       if (seen.has(id)) return invalid(`${item}.id`, "a unique repository ID in this ranking");
       const position = count(fields.position, `${item}.position`);
@@ -407,16 +425,17 @@ function parseTrending(value: unknown, ids: ReadonlySet<string>, generatedTime: 
       previousPosition = position;
       const entry: TrendingEntry = { id, position };
       if (Object.hasOwn(fields, "stars")) entry.stars = fields.stars === null ? null : count(fields.stars, `${item}.stars`);
-      if (Object.hasOwn(fields, "previousPosition")) {
-        if (previousObservedAt === undefined) return invalid(`${item}.previousPosition`, "an associated previousObservedAt");
-        const previous = fields.previousPosition === null ? null : count(fields.previousPosition, `${item}.previousPosition`);
+      for (const { observed, rank, positions } of baselines) {
+        if (!Object.hasOwn(fields, rank)) continue;
+        if (parsed[observed] === undefined) return invalid(`${item}.${rank}`, `an associated ${observed}`);
+        const previous = fields[rank] === null ? null : count(fields[rank], `${item}.${rank}`);
         if (previous !== null) {
-          if (previous === 0 || baselinePositions.has(previous)) {
-            return invalid(`${item}.previousPosition`, "a unique positive position in the previous ranking");
+          if (previous === 0 || positions.has(previous)) {
+            return invalid(`${item}.${rank}`, "a unique positive position in the previous ranking");
           }
-          baselinePositions.add(previous);
+          positions.add(previous);
         }
-        entry.previousPosition = previous;
+        entry[rank] = previous;
       }
       if (Object.hasOwn(fields, "owner") || Object.hasOwn(fields, "name")) {
         const owner = identifier(fields.owner, `${item}.owner`, 39, GITHUB_OWNER);
@@ -430,11 +449,9 @@ function parseTrending(value: unknown, ids: ReadonlySet<string>, generatedTime: 
       }
       return entry;
     });
-    const parsed: TrendingSnapshot = { observedAt, entries };
-    if (previousObservedAt !== undefined) parsed.previousObservedAt = previousObservedAt;
     if (Object.hasOwn(snapshot, "sourceCount")) {
       const sourceCount = count(snapshot.sourceCount, `${path}.sourceCount`);
-      if (sourceCount < entries.length) return invalid(`${path}.sourceCount`, "a count covering the displayed entries");
+      if (sourceCount < parsed.entries.length) return invalid(`${path}.sourceCount`, "a count covering the displayed entries");
       parsed.sourceCount = sourceCount;
     }
     if (Object.hasOwn(snapshot, "incomplete")) {

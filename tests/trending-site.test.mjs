@@ -20,7 +20,7 @@ test('period pages publish the upstream order and bilingual repository introduct
   await symlink(join(project, 'node_modules'), join(app, 'node_modules'), 'dir');
 
   const observedAt = '2026-12-10T03:00:00Z';
-  const previousObservedAt = '2026-12-09T03:00:00Z';
+  const previousSampleObservedAt = '2026-12-10T02:45:00Z';
   const makeRepository = (id, stars, overview) => ({
     id, owner: 'example', name: id, description: { ko: '업스트림 설명', en: 'Upstream description' },
     stars, forks: 2, language: 'TypeScript', license: 'MIT', topics: [], observedAt, history: [], analysis: null,
@@ -50,12 +50,16 @@ test('period pages publish the upstream order and bilingual repository introduct
       { source: 'src/query.ts', target: 'workers/index.ts', kind: 'import', line: 8 },
     ],
   };
-  const snapshot = (entries, sourceCount = entries.length) => ({
+  const snapshot = (entries, previousObservedAt, sourceCount = entries.length) => ({
     observedAt,
+    comparisonBasis: 'calendar',
     previousObservedAt,
+    previousSampleObservedAt,
     sourceCount,
     incomplete: sourceCount > entries.length,
-    entries: entries.map(([id, position, stars = null, previousPosition]) => ({ id, position, stars, previousPosition })),
+    entries: entries.map(([id, position, stars = null, previousPosition, previousSamplePosition]) => ({
+      id, position, stars, previousPosition, previousSamplePosition,
+    })),
   });
   const exportPath = join(directory, 'export.json');
   await writeFile(exportPath, JSON.stringify({
@@ -65,16 +69,16 @@ test('period pages publish the upstream order and bilingual repository introduct
     repositories: [first, second, third],
     trending: {
       daily: {
-        ...snapshot([['second', 1, 18]], 3),
+        ...snapshot([['second', 1, 18]], '2026-12-09T03:00:00Z', 3),
         incomplete: false,
         entries: [
-          { id: 'second', position: 1, stars: 18, previousPosition: 3 },
-          { id: '1234', owner: 'source', name: 'recently-ranked', position: 2, stars: 7, previousPosition: null },
-          { id: 'first', position: 3, previousPosition: 2 },
+          { id: 'second', position: 1, stars: 18, previousPosition: 3, previousSamplePosition: 1 },
+          { id: '1234', owner: 'source', name: 'recently-ranked', position: 2, stars: 7, previousPosition: null, previousSamplePosition: 4 },
+          { id: 'first', position: 3, previousPosition: 2, previousSamplePosition: null },
         ],
       },
-      weekly: snapshot([['third', 1, null, 3], ['second', 2, null, 2]]),
-      monthly: snapshot([['first', 4, 0, 2]], 4),
+      weekly: snapshot([['third', 1, null, 3, null], ['second', 2, null, 2, 2]], '2026-12-06T03:00:00Z'),
+      monthly: snapshot([['first', 4, 0, undefined, 2]], undefined, 4),
     },
   }));
   await exec(join(project, 'node_modules/.bin/astro'), ['build'], {
@@ -187,17 +191,21 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.match(regular, /data-search="[^"]*Searches cached source files[^"]*workers\/index\.ts/);
     assert.match(regular, /data-connections="true"/);
     assert.match(regular, /class="trending-change" data-direction="down"[^>]*><span aria-hidden="true">↓1<\/span>/);
+    assert.ok(regular.includes(prefix ? 'Compared with yesterday’s ranking' : '어제 순위 대비'));
+    assert.match(regular, /class="trending-change trending-change-recent" data-direction="new"[^>]*><span aria-hidden="true">NEW<\/span>/);
     assert.ok(regular.includes(`class="repository-link" href="/${prefix}repositories/example/first/"`));
     assert.match(regular, /href="https:\/\/github\.com\/example\/first"[^>]*target="_blank"/);
     const overviewOnly = daily.match(/<article[^>]+data-repository="second"[\s\S]*?<\/article>/)?.[0];
     assert.ok(overviewOnly);
     assert.doesNotMatch(overviewOnly, /class="repository-highlights"/);
     assert.match(overviewOnly, /class="trending-change" data-direction="up"[^>]*><span aria-hidden="true">↑2<\/span>/);
+    assert.doesNotMatch(overviewOnly, /trending-change-recent/);
     const trendingOnly = daily.match(/<article[^>]+data-repository="1234"[\s\S]*?<\/article>/)?.[0];
     assert.ok(trendingOnly?.includes(prefix ? 'A repository overview is being prepared.' : '저장소 소개를 준비 중입니다.'));
     assert.ok(trendingOnly?.includes('href="https://github.com/source/recently-ranked"'));
     assert.ok(trendingOnly?.includes(`class="repository-link" href="/${prefix}repositories/source/recently-ranked/"`));
     assert.match(trendingOnly, /class="trending-change" data-direction="new"[^>]*><span aria-hidden="true">NEW<\/span>/);
+    assert.match(trendingOnly, /class="trending-change trending-change-recent" data-direction="up"[^>]*><span aria-hidden="true">↑2<\/span>/);
     assert.match(trendingOnly, /<dd>\+7<\/dd>/);
     assert.doesNotMatch(trendingOnly, /data-(compare|stars|observed)|<template>/);
     const pending = await page(`${prefix}repositories/source/recently-ranked`);
@@ -222,8 +230,13 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.ok(!weekly.includes('class="period-stars"'));
     assert.equal(weekly.match(/class="trending-change"/g)?.length, 1);
     assert.match(weekly, /data-direction="up"[^>]*><span aria-hidden="true">↑2<\/span>/);
-    assert.match(monthly, /data-direction="down"[^>]*><span aria-hidden="true">↓2<\/span>/);
-    assert.doesNotMatch(all, /class="trending-change"/);
+    assert.ok(weekly.includes(prefix ? 'Compared with last week’s ranking' : '지난주 순위 대비'));
+    assert.match(weekly, /class="trending-change trending-change-recent" data-direction="new"/);
+    assert.match(monthly, /class="trending-change trending-change-recent" data-direction="down"[^>]*><span aria-hidden="true">↓2<\/span>/);
+    assert.ok(monthly.includes(prefix ? 'Compared with the last observation' : '직전 관측 대비'));
+    assert.ok(monthly.includes(prefix ? '<small aria-hidden="true">Recent</small>' : '<small aria-hidden="true">최근</small>'));
+    assert.doesNotMatch(monthly, /class="trending-change"/);
+    assert.doesNotMatch(all, /class="trending-change(?: |")/);
     assert.doesNotMatch(all, /class="trending-periods"/);
   }
 });

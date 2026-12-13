@@ -175,6 +175,26 @@ test("validates previous Trending ranks and distinguishes absent from unknown", 
   assert.throws(() => parseCatalog({ ...catalog([repository()]), trending: { daily: { observedAt, entries } } }), /associated previousObservedAt/);
 });
 
+test("validates calendar and previous-sample Trending positions independently", () => {
+  const previousObservedAt = "2026-12-08T11:00:00Z";
+  const previousSampleObservedAt = "2026-12-09T11:45:00Z";
+  const entries = [
+    { id: "123456", position: 1, previousPosition: 1, previousSamplePosition: 4 },
+    { id: "42", position: 2, owner: "test-owner", name: "recently-ranked", previousSamplePosition: null },
+    { id: "43", position: 3, owner: "test-owner", name: "still-unknown" },
+  ];
+  const parse = (snapshot) => parseCatalog({ ...catalog([repository()]), trending: { daily: snapshot } }).trending.daily;
+  const snapshot = { comparisonBasis: "calendar", observedAt, previousObservedAt, previousSampleObservedAt, entries };
+  assert.deepEqual(parse(snapshot), snapshot);
+  assert.deepEqual(parse({
+    comparisonBasis: "calendar", observedAt, previousSampleObservedAt, entries: entries.slice(1),
+  }).entries, entries.slice(1));
+  assert.throws(() => parse({ ...snapshot, comparisonBasis: "rolling" }), /comparisonBasis/);
+  assert.throws(() => parse({ ...snapshot, previousSampleObservedAt: observedAt }), /before observedAt/);
+  assert.throws(() => parse({ comparisonBasis: "calendar", observedAt, previousObservedAt, entries }), /associated previousSampleObservedAt/);
+  assert.throws(() => parse({ ...snapshot, entries: [entries[0], { ...entries[1], previousSamplePosition: 4 }] }), /unique positive position/);
+});
+
 test("validates bilingual roles against the exact set of analyzed files", () => {
   const entry = repository();
   const evidence = ["README.md", "src/index.ts"];

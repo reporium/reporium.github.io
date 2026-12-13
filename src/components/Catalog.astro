@@ -25,10 +25,12 @@ const filterLabels = {
 const { ranking, repositories } = catalog;
 const paths = { daily: '/', weekly: '/weekly/', monthly: '/monthly/', all: '/repositories/' };
 const periodLabels = { daily: t.trendingToday, weekly: t.trendingWeekly, monthly: t.trendingMonthly };
+const comparisonLabels = { daily: t.trendingRankYesterday, weekly: t.trendingRankLastWeek, monthly: t.trendingRankLastMonth };
 const isTrending = view !== 'all';
 const title = isTrending ? `${t.trendingTitle} · ${periodLabels[view]}` : t.title;
 const description = isTrending ? t.trendingDescription : t.catalogDescription;
 const snapshot = isTrending ? catalog.trending?.[view] : undefined;
+const calendarComparison = isTrending && snapshot?.comparisonBasis === 'calendar' ? comparisonLabels[view] : undefined;
 const repositoriesById = new Map(repositories.map((repository) => [repository.id, repository]));
 const sourceEntries = new Map(snapshot?.entries.map((entry) => [entry.id, entry]));
 const periodStarsLabel = { daily: t.starsDaily, weekly: t.starsWeekly, monthly: t.starsMonthly };
@@ -71,6 +73,17 @@ const skyPoints = isTrending ? listed.slice(0, 4).flatMap((repository) => {
     position: entry.position,
   }] : [];
 }) : [];
+
+function rankChange(current: number | undefined, baseline: number | null | undefined, scope?: string) {
+  if (current === undefined || baseline === undefined || current === baseline) return;
+  const prefix = scope ? `${scope} · ` : '';
+  if (baseline === null) return { direction: 'new', badge: 'NEW', label: `${prefix}${t.trendingNewEntry}` };
+  const movement = baseline - current;
+  const up = movement > 0;
+  const positions = number(Math.abs(movement), locale);
+  const description = (up ? t.trendingRankUp : t.trendingRankDown).replace('{count}', positions);
+  return { direction: up ? 'up' : 'down', badge: `${up ? '↑' : '↓'}${positions}`, label: `${prefix}${description}` };
+}
 ---
 <Site locale={locale} title={title} description={description} path={paths[view]}>
   <section class="catalog-section sky-catalog" aria-labelledby="catalog-heading" data-catalog data-view={view}>
@@ -250,12 +263,8 @@ const skyPoints = isTrending ? listed.slice(0, 4).flatMap((repository) => {
               const highlights = catalogHighlights(analysis, locale, summary);
               const entry = sourceEntries.get(id);
               const sourceRank = entry?.position;
-              const previousRank = entry?.previousPosition;
-              const movement = typeof previousRank === 'number' && sourceRank !== undefined ? previousRank - sourceRank : 0;
-              const rankChange = previousRank === null ? 'new' : movement > 0 ? 'up' : movement < 0 ? 'down' : undefined;
-              const positions = number(Math.abs(movement), locale);
-              const rankChangeLabel = rankChange === 'new' ? t.trendingNewEntry
-                : (movement > 0 ? t.trendingRankUp : t.trendingRankDown).replace('{count}', positions);
+              const periodChange = rankChange(sourceRank, entry?.previousPosition, calendarComparison);
+              const recentChange = rankChange(sourceRank, entry?.previousSamplePosition, t.trendingRankPreviousSample);
               const repositorySubjects = subjects.get(id) ?? [];
               const group = topicGroups.find(({ id }) => repositorySubjects.includes(id));
               const subjectLabel = group?.children.find(({ id }) => repositorySubjects.includes(id))?.label ?? group?.label;
@@ -288,10 +297,13 @@ const skyPoints = isTrending ? listed.slice(0, 4).flatMap((repository) => {
                 >
                   {sourceRank !== undefined && <div class="trending-rank">
                     <span class="trending-position"><span class="visually-hidden">{t.trendingPosition} </span><span aria-hidden="true">#</span>{number(sourceRank, locale)}</span>
-                    {rankChange && <span class="trending-change" data-direction={rankChange} title={rankChangeLabel}>
-                      <span aria-hidden="true">{rankChange === 'new' ? 'NEW' : `${movement > 0 ? '↑' : '↓'}${positions}`}</span>
-                      <span class="visually-hidden">{rankChangeLabel}</span>
-                    </span>}
+                    {[periodChange, recentChange].map((change, index) => change && (
+                      <span class:list={['trending-change', { 'trending-change-recent': index === 1 }]} data-direction={change.direction} title={change.label}>
+                        <span aria-hidden="true">{change.badge}</span>
+                        {index === 1 && <small aria-hidden="true">{t.trendingRankRecent}</small>}
+                        <span class="visually-hidden">{change.label}</span>
+                      </span>
+                    ))}
                   </div>}
                   <div class="repository-top">
                     <div class="repository-name-line">
@@ -636,6 +648,8 @@ const skyPoints = isTrending ? listed.slice(0, 4).flatMap((repository) => {
   }
   .trending-change[data-direction="up"] { color: var(--growth-up); }
   .trending-change[data-direction="down"] { color: var(--growth-down); }
+  .trending-change-recent { background: var(--page); box-shadow: inset 0 0 0 1px var(--line); }
+  .trending-change-recent small { display: block; color: var(--text-muted); font-family: var(--sans); font-size: 0.6rem; }
 
   .sky-catalog .repository-top { align-content: start; gap: 0.44rem; }
   .sky-catalog .repository-top h2 { font-size: clamp(1.14rem, 1.55vw, 1.44rem); line-height: 1.24; font-weight: 730; }
