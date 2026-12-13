@@ -14,7 +14,7 @@
 }
 
 .sky-masthead-compact .sky-layout,
-.sky-layout:not(:has(.sky-map:not([hidden]))) {
+.sky-layout:not(:has(.sky-map)) {
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
@@ -83,88 +83,92 @@ html[lang="ko"] .sky-heading h1 { letter-spacing: -0.06em; }
 .sky-masthead .trending-periods a[aria-current] { color: var(--on-accent); background: var(--accent); }
 
 .sky-map {
+  --sky-tint: var(--accent);
   display: grid;
   align-content: center;
+  gap: 0.75rem;
   min-width: 0;
-  padding: 0.7rem clamp(0.8rem, 2.2vw, 1.65rem) 1.15rem;
+  padding: 1rem clamp(0.8rem, 2.2vw, 1.65rem);
   border-inline-start: 1px solid var(--line);
   border-start-end-radius: inherit;
   border-end-end-radius: inherit;
   background:
-    radial-gradient(ellipse at 16% 61%, var(--sky-glow), transparent 53%),
-    var(--page);
+    radial-gradient(ellipse at var(--sky-light-x, 20%) var(--sky-light-y, 45%),
+      color-mix(in srgb, var(--sky-tint) 22%, transparent), transparent 73%),
+    linear-gradient(145deg, var(--surface-subtle), var(--page) 74%);
 }
+
+.sky-map[data-sky-palette="aqua"] { --sky-tint: light-dark(#416f79, #77d1d3); }
+.sky-map[data-sky-palette="copper"] { --sky-tint: light-dark(#955c2d, #eda978); }
+.sky-map[data-sky-palette="indigo"] { --sky-tint: light-dark(#465d9a, #9aafff); }
 
 .sky-caption {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
-  padding-inline: 0.5rem;
-  border-radius: 0.48rem;
+  gap: 0.5rem;
   color: var(--text);
   font: 680 0.85rem/1.3 var(--sans);
-  cursor: pointer;
-  list-style: none;
+  letter-spacing: normal;
 }
 
-.sky-caption:hover { background: var(--surface-subtle); }
-.sky-caption::-webkit-details-marker { display: none; }
-.sky-caption::after {
-  width: 0.46rem;
-  height: 0.46rem;
-  margin-inline: auto 0.25rem;
-  border-inline-end: 1px solid currentColor;
-  border-block-end: 1px solid currentColor;
-  color: var(--text-muted);
-  content: "";
-  rotate: 45deg;
-  translate: 0 -0.1rem;
-}
-.sky-map[open] .sky-caption::after { rotate: 225deg; translate: 0 0.12rem; }
 .sky-caption::before {
   width: 0.95rem;
   height: 0.95rem;
-  border: 1px solid var(--sky-pin);
+  border: 1px solid var(--sky-tint);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--accent) 0 16%, transparent 23%);
+  background: radial-gradient(circle, var(--sky-tint) 0 16%, transparent 23%);
   content: "";
 }
 
-.sky-chart {
-  --orbit-size: clamp(6.5rem, 12vw, 10.5rem);
+.sky-plot {
+  --orbit-size: clamp(6.2rem, 13vw, 11rem);
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: var(--orbit-size) minmax(0, 1fr);
   align-items: center;
   gap: clamp(0.65rem, 1.55vw, 1.45rem);
-  margin-block-start: 0.42rem;
 }
 
-.sky-orbit {
-  position: relative;
-  aspect-ratio: 1;
-  border: 1px solid var(--chart-line);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, var(--accent) 0 1px, transparent 2px),
-    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--chart-line) 50%, transparent calc(50% + 0.5px)),
-    linear-gradient(transparent calc(50% - 0.5px), var(--chart-line) 50%, transparent calc(50% + 0.5px)),
-    conic-gradient(from 312deg, var(--sky-glow), transparent 32% 100%);
+.sky-atlas {
+  display: block;
+  width: var(--orbit-size);
+  height: auto;
+  color: var(--sky-tint);
+  overflow: visible;
 }
 
-.sky-orbit::before,
-.sky-orbit::after {
-  position: absolute;
-  inset: 14%;
-  border: 1px solid var(--chart-line);
-  border-radius: 50%;
-  content: "";
+.sky-horizon {
+  fill: color-mix(in srgb, var(--page) 45%, transparent);
+  stroke: currentColor;
+  stroke-opacity: 0.43;
 }
 
-.sky-orbit::after { inset: 28%; border-style: dashed; }
-.sky-roster { display: grid; gap: 0.35rem; }
+.sky-graticule,
+.sky-orbits,
+.sky-constellation {
+  fill: none;
+  stroke: currentColor;
+}
+
+.sky-graticule { stroke-opacity: 0.24; stroke-dasharray: 1 3; }
+.sky-orbits { stroke-opacity: 0.62; }
+.sky-orbits ellipse + ellipse { stroke-dasharray: 2.5 3; stroke-opacity: 0.37; }
+.sky-constellation { stroke-opacity: 0.65; stroke-linejoin: round; }
+.sky-stars,
+.sky-flare,
+.sky-core { fill: currentColor; }
+.sky-flare { filter: drop-shadow(0 0 0.36rem currentColor); }
+.sky-core { opacity: 0.65; }
+
+.sky-chart { display: grid; gap: 0.35rem; }
+.sky-map-empty {
+  color: var(--text-muted);
+  font-size: 0.83rem;
+}
+
+.sky-plot:has(.sky-point:not([hidden])) .sky-map-empty,
+.sky-chart:not(:has(.sky-point:not([hidden]))) { display: none; }
 
 .sky-point {
   --signal: var(--accent);
@@ -199,17 +203,19 @@ html[lang="ko"] .sky-heading h1 { letter-spacing: -0.06em; }
   z-index: 1;
   inset-inline-start: calc(var(--orbit-size) * var(--pin-x));
   inset-block-start: calc(50% + var(--orbit-size) * var(--pin-y));
-  width: 1.7rem;
-  height: 1.7rem;
+  width: clamp(1.5rem, 3.1vw, 1.7rem);
+  height: clamp(1.5rem, 3.1vw, 1.7rem);
   translate: -50% -50%;
   border: 1px solid color-mix(in srgb, var(--signal) 40%, transparent);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--signal) 0 19%, transparent 24%);
+  background:
+    radial-gradient(circle, var(--signal) 0 19%, transparent 24%),
+    color-mix(in srgb, var(--page) 78%, transparent);
 }
 
 .sky-point:is(:hover, :focus-visible) .sky-pin {
   border-color: var(--signal);
-  box-shadow: 0 0 0 0.22rem var(--sky-glow);
+  box-shadow: 0 0 0 0.22rem color-mix(in srgb, var(--signal) 25%, transparent);
 }
 
 .sky-point-rank {
@@ -234,8 +240,7 @@ html[lang="ko"] .sky-heading h1 { letter-spacing: -0.06em; }
 .sky-point-arrow { color: var(--text-muted); font-size: 0.92rem; }
 
 @media (max-width: 54rem) {
-  .sky-chart { grid-template-columns: minmax(0, 1fr); }
-  .sky-orbit, .sky-pin { display: none; }
+  .sky-plot { --orbit-size: clamp(5.15rem, 13vw, 7rem); }
 }
 
 @media (max-width: 46rem) {
@@ -243,19 +248,24 @@ html[lang="ko"] .sky-heading h1 { letter-spacing: -0.06em; }
   .sky-heading { gap: 0.85rem; padding: 1.1rem; }
   .sky-heading h1 { font-size: clamp(2.25rem, 8vw, 3.35rem); }
   .sky-map {
-    padding: 0.3rem 0.65rem;
+    padding: 0.85rem 0.75rem;
     border-inline-start: 0;
     border-block-start: 1px solid var(--line);
     border-start-end-radius: 0;
     border-end-start-radius: inherit;
   }
-  .sky-map[open] { padding-block-end: 0.75rem; }
+  .sky-plot { --orbit-size: clamp(5.15rem, 26vw, 10.5rem); }
+}
+
+@media (max-width: 24rem) {
+  .sky-plot { gap: 0.45rem; }
+  .sky-point { gap: 0.38rem; padding-inline: 0.4rem; }
 }
 
 @media (forced-colors: active) {
   .sky-masthead, .sky-map { background: Canvas; color: CanvasText; }
   .sky-heading h1, .sky-epoch, .sky-caption, .sky-coverage { color: CanvasText; }
-  .sky-orbit, .sky-orbit::before, .sky-orbit::after { border-color: CanvasText; }
+  .sky-atlas, .sky-map-empty { color: CanvasText; }
   .sky-pin { border-color: LinkText; }
   .sky-point[data-sky-leader] { border-color: LinkText; }
 }

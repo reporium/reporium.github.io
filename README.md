@@ -73,9 +73,9 @@ The observatory view opens in night mode and remembers an explicit light
 or dark theme. The repository map on each Trending page gives direct
 access to up to four results. The list shows the upstream owner, repository
 name, and original GitHub rank. It updates with the filters and sort order.
-The orbital illustration marks the same
-shortcuts on wide screens. The map starts collapsed on narrow screens when
-JavaScript is available, and its disclosure works with a keyboard.
+The map stays visible at all screen widths and shows an empty state when
+there are no matching repositories. Its abstract star chart varies on each
+page load and whenever an open page receives a new ranking observation.
 
 The period pages and full catalog support two levels of subject filters.
 Select a field such as AI or Security, then narrow it to a subject such

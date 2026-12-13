@@ -113,7 +113,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
             </div>
           )}
         </div>
-        {skyPoints.length > 0 && <OrbitScene points={skyPoints} locale={locale} />}
+        {isTrending && <OrbitScene points={skyPoints} locale={locale} />}
       </div>
     </header>
 

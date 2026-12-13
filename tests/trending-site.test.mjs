@@ -102,6 +102,26 @@ test('period pages publish the upstream order and bilingual repository introduct
       const periodNav = html.match(/<nav class="trending-periods"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
       assert.ok(periodNav);
       assert.deepEqual([...periodNav.matchAll(/>([^<>]+)<\/a>/g)].map(match => match[1]), periodLabels);
+      const scene = html.match(/<section class="sky-map"([^>]*)>([\s\S]*?)<\/section>/);
+      assert.ok(scene, 'ranking pages render the map in their static HTML');
+      const [, attributes, sceneMarkup] = scene;
+      assert.match(attributes, /\bdata-sky-map\b/);
+      assert.doesNotMatch(attributes, /\bhidden\b/);
+      assert.doesNotMatch(sceneMarkup, /<(?:details|summary|button)\b|\baria-expanded=/);
+      assert.match(sceneMarkup, /<h2 class="sky-caption" id="repository-map-title">[^<]+<\/h2>/);
+      const emptyLabel = prefix ? 'No repositories to show' : '표시할 저장소가 없습니다';
+      assert.ok(sceneMarkup.includes(`<p class="sky-map-empty" data-sky-map-empty>${emptyLabel}</p>`));
+      const atlas = sceneMarkup.match(/<svg\b[^>]*\bdata-sky-atlas\b[^>]*>[\s\S]*?<\/svg>/)?.[0];
+      assert.ok(atlas, 'the astronomical scene is visible even before JavaScript runs');
+      assert.match(atlas, /aria-hidden="true"/);
+      assert.match(atlas, /focusable="false"/);
+      assert.match(atlas, /data-sky-orbits/);
+      assert.match(atlas, /data-sky-constellation/);
+      assert.match(atlas, /data-sky-star/);
+      const chart = sceneMarkup.match(/<nav class="sky-chart"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+      assert.ok(chart);
+      assert.match(chart, /aria-labelledby="repository-map-title"/);
+      assert.doesNotMatch(chart, /data-sky-atlas/);
     }
     assert.doesNotMatch(all, /<h1\b[^>]*visually-hidden/);
     assert.deepEqual(ids(daily), ['second', '1234', 'first']);
@@ -110,7 +130,6 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.deepEqual(ids(all), ['first', 'third', 'second']);
     const map = daily.match(/<nav class="sky-chart"[^>]*>[\s\S]*?<\/nav>/)?.[0];
     assert.ok(map);
-    assert.match(daily, /<details class="sky-map" open>\s*<summary class="sky-caption">/);
     assert.doesNotMatch(map, /class="sky-trace"|data-count=|<line\b/);
     const links = [...map.matchAll(/<a\b(?=[^>]*\bdata-sky-point\b)[^>]*>[\s\S]*?<\/a>/g)].map(([link]) => link);
     const expected = [['example', 'second'], ['source', 'recently-ranked'], ['example', 'first']];
@@ -132,7 +151,7 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.ok(monthlyMap.includes('aria-label="#4 · example/first"'));
     assert.match(monthlyMap, /data-sky-rank[^>]*>#4</);
     assert.doesNotMatch(monthlyMap, /data-sky-leader/);
-    assert.doesNotMatch(all, /data-sky-chart/);
+    assert.doesNotMatch(all, /data-sky-map|data-sky-chart/);
     for (const html of [daily, weekly, monthly, all]) {
       assert.doesNotMatch(html, /href="[^"]*#analysis-heading"|class="row-introduction"|소개 보기|Read overview/);
       assert.match(html, /<input name="q" type="search" enterkeyhint="search"/);

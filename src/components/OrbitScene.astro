@@ -8,31 +8,55 @@ interface Props {
 }
 
 const { locale, points } = Astro.props;
-const label = messages[locale].trendingMap;
+const { trendingMap, trendingMapEmpty } = messages[locale];
 // These slots align the shortcuts with the orbit illustration.
 const slots = [{ x: 0.5, y: -0.42 }, { x: 0.82, y: -0.15 }, { x: 0.69, y: 0.24 }, { x: 0.15, y: 0.2 }];
 const visible = points.slice(0, slots.length);
+
+const stars = [
+  [36, 86], [40, 67], [54, 53], [67, 56], [78, 29],
+  [24, 78], [32, 113], [44, 126], [51, 143], [62, 102], [71, 123], [75, 152],
+  [93, 157], [104, 128], [116, 140], [132, 118], [149, 117], [153, 91],
+  [141, 68], [126, 72], [122, 48], [108, 40], [95, 52], [94, 25],
+];
 ---
-<details class="sky-map" open>
-  <summary class="sky-caption">{label}</summary>
-  <nav class="sky-chart" aria-label={label} data-sky-chart>
-    <div class="sky-orbit" aria-hidden="true"></div>
-    <div class="sky-roster">
-      {visible.map(({ owner, name, href, position }, index) => {
-        const rank = `#${number(position, locale)}`;
-        const project = `${rank} · ${owner}/${name}`;
-        return <RepositoryRouteLink class="sky-point" href={href} title={project}
-          aria-label={project} data-sky-point
-          data-sky-leader={position === 1 ? '' : undefined}>
-          <span class="sky-pin" style={`--pin-x:${slots[index].x};--pin-y:${slots[index].y}`} aria-hidden="true"></span>
-          <span class="sky-point-rank" data-sky-rank>{rank}</span>
-          <span class="sky-point-name">
-            <small data-sky-owner>{owner}</small>
-            <strong data-sky-name>{name}</strong>
-          </span>
-          <span class="sky-point-arrow" aria-hidden="true">→</span>
-        </RepositoryRouteLink>;
-      })}
-    </div>
-  </nav>
-</details>
+<section class="sky-map" aria-labelledby="repository-map-title" data-sky-map>
+  <h2 class="sky-caption" id="repository-map-title">{trendingMap}</h2>
+  <div class="sky-plot">
+    <svg class="sky-atlas" viewBox="0 0 180 180" aria-hidden="true" focusable="false" data-sky-atlas>
+      <circle class="sky-horizon" cx="90" cy="90" r="83" />
+      <circle class="sky-graticule" cx="90" cy="90" r="62" />
+      <path class="sky-graticule" d="M90 7v166M7 90h166" />
+      <g class="sky-orbits" transform="rotate(-32 90 90)" data-sky-orbits>
+        <ellipse cx="90" cy="90" rx="74" ry="40" />
+        <ellipse cx="90" cy="90" rx="54" ry="24" />
+      </g>
+      <path class="sky-constellation" d="M36 86 L40 67 L54 53 L67 56 L78 29" data-sky-constellation />
+      <g class="sky-stars">
+        {stars.map(([x, y], index) => <circle cx={x} cy={y} r={index < 5 ? 1.6 : 1} opacity={index < 5 ? 0.8 : 0.48} data-sky-star />)}
+      </g>
+      <path class="sky-flare" d="M0 -6 1.4 -1.4 6 0 1.4 1.4 0 6 -1.4 1.4 -6 0 -1.4 -1.4Z" transform="translate(138 49)" data-sky-flare />
+      <circle class="sky-core" cx="90" cy="90" r="3" />
+    </svg>
+    {visible.length > 0 && (
+      <nav class="sky-chart" aria-labelledby="repository-map-title" data-sky-chart>
+        {visible.map(({ owner, name, href, position }, index) => {
+          const rank = `#${number(position, locale)}`;
+          const project = `${rank} · ${owner}/${name}`;
+          return <RepositoryRouteLink class="sky-point" href={href} title={project}
+            aria-label={project} data-sky-point
+            data-sky-leader={position === 1 ? '' : undefined}>
+            <span class="sky-pin" style={`--pin-x:${slots[index].x};--pin-y:${slots[index].y}`} aria-hidden="true"></span>
+            <span class="sky-point-rank" data-sky-rank>{rank}</span>
+            <span class="sky-point-name">
+              <small data-sky-owner>{owner}</small>
+              <strong data-sky-name>{name}</strong>
+            </span>
+            <span class="sky-point-arrow" aria-hidden="true">→</span>
+          </RepositoryRouteLink>;
+        })}
+      </nav>
+    )}
+    <p class="sky-map-empty" data-sky-map-empty>{trendingMapEmpty}</p>
+  </div>
+</section>

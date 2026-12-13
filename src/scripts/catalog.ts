@@ -1,8 +1,10 @@
 import { normalizeSearch, searchTerms } from '../lib/search';
 import { catalogDestination, catalogHistoryKey, comparisonLimit, repositoriesPerPage, restoreCatalogView } from '../lib/catalog-navigation';
 import { isRankingPeriod, isRankingRevision, watchRanking } from '../lib/catalog-live';
+import { varyOrbitScene } from '../lib/orbit-appearance';
 
 function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
+  varyOrbitScene(root);
   const form = root.querySelector<HTMLFormElement>('form');
   const list = root.querySelector<HTMLElement>('[data-catalog-list]');
   const result = root.querySelector<HTMLElement>('[data-result-count]');
@@ -18,10 +20,7 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
   );
   const loadMore = root.querySelector<HTMLButtonElement>('[data-load-more]');
   const sort = root.querySelector<HTMLSelectElement>('[data-sort-select]');
-  const chart = root.querySelector<HTMLElement>('[data-sky-chart]');
-  const map = chart?.closest('details');
-  if (map && window.matchMedia('(max-width: 46rem)').matches) map.open = false;
-  const skyPoints = Array.from(chart?.querySelectorAll<HTMLAnchorElement>('[data-sky-point]') ?? []);
+  const skyPoints = root.querySelectorAll<HTMLAnchorElement>('[data-sky-chart] [data-sky-point]');
 
   if (list) {
     list.dataset.cardClick = '';
@@ -152,34 +151,30 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
         for (const counter of counters) counter.textContent = formatter.format(counts.get(counter.dataset.subjectCount ?? '') ?? 0);
         const selectedSubject = subcategory || category;
         const matching = selectedSubject ? qualifying.filter((card) => card.subjects.includes(selectedSubject)) : qualifying;
-        if (chart) {
-          chart.hidden = matching.length === 0;
-          if (map) map.hidden = chart.hidden;
-          skyPoints.forEach((point, index) => {
-            const card = matching[index]?.node;
-            const link = card?.querySelector<HTMLAnchorElement>('.repository-link');
-            const project = link?.textContent.trim();
-            const rank = card?.dataset.sourceRank;
-            point.hidden = !project || !rank;
-            if (link && project && rank) {
-              const rankLabel = `#${formatter.format(Number(rank))}`;
-              const label = `${rankLabel} · ${project}`;
-              const separator = project.lastIndexOf('/');
-              point.href = link.href;
-              for (const attribute of ['target', 'rel', 'aria-describedby']) {
-                const value = link.getAttribute(attribute);
-                if (value === null) point.removeAttribute(attribute);
-                else point.setAttribute(attribute, value);
-              }
-              point.toggleAttribute('data-sky-leader', rank === '1');
-              point.title = label;
-              point.setAttribute('aria-label', label);
-              point.querySelector<HTMLElement>('[data-sky-rank]')!.textContent = rankLabel;
-              point.querySelector<HTMLElement>('[data-sky-owner]')!.textContent = project.slice(0, separator);
-              point.querySelector<HTMLElement>('[data-sky-name]')!.textContent = project.slice(separator + 1);
-            }
-          });
-        }
+        skyPoints.forEach((point, index) => {
+          const card = matching[index]?.node;
+          const link = card?.querySelector<HTMLAnchorElement>('.repository-link');
+          const project = link?.textContent.trim();
+          const rank = card?.dataset.sourceRank;
+          point.hidden = !project || !rank;
+          if (!link || !project || !rank) return;
+
+          const rankLabel = `#${formatter.format(Number(rank))}`;
+          const label = `${rankLabel} · ${project}`;
+          const separator = project.lastIndexOf('/');
+          point.href = link.href;
+          for (const attribute of ['target', 'rel', 'aria-describedby']) {
+            const value = link.getAttribute(attribute);
+            if (value === null) point.removeAttribute(attribute);
+            else point.setAttribute(attribute, value);
+          }
+          point.toggleAttribute('data-sky-leader', rank === '1');
+          point.title = label;
+          point.setAttribute('aria-label', label);
+          point.querySelector<HTMLElement>('[data-sky-rank]')!.textContent = rankLabel;
+          point.querySelector<HTMLElement>('[data-sky-owner]')!.textContent = project.slice(0, separator);
+          point.querySelector<HTMLElement>('[data-sky-name]')!.textContent = project.slice(separator + 1);
+        });
         const shown = new Set(matching.slice(0, visibleLimit));
         for (const card of ordered) card.node.hidden = !shown.has(card);
         if (list.dataset.sort !== order) {
@@ -377,7 +372,7 @@ const stableFocusAttributes = [
   'data-reset', 'data-clear-comparison', 'data-jump-to-comparison', 'aria-controls',
 ];
 
-function restoreFocus(previous: HTMLElement, replacement: HTMLElement, focused: HTMLElement): void {
+function restoreFocus(replacement: HTMLElement, focused: HTMLElement): void {
   const repository = focused.closest<HTMLElement>('[data-repository]')?.dataset.repository;
   const inMap = focused.closest('[data-sky-chart]') !== null;
   const scope = repository
@@ -394,8 +389,6 @@ function restoreFocus(previous: HTMLElement, replacement: HTMLElement, focused: 
   } else if (focused instanceof HTMLAnchorElement) {
     target = Array.from(scope?.querySelectorAll<HTMLAnchorElement>('a') ?? [])
       .find(link => link.href === focused.href);
-  } else if (focused === previous.querySelector('.sky-map > summary')) {
-    target = replacement.querySelector<HTMLElement>('.sky-map > summary') ?? undefined;
   }
   if (!target || target.closest('[hidden]') || target.matches(':disabled')) {
     target = replacement.querySelector<HTMLInputElement>('input[name=q]') ?? undefined;
@@ -470,18 +463,14 @@ if (rankingSection) {
         const replacement = document.importNode(next, true);
         const focused = document.activeElement;
         const restore = focused instanceof HTMLElement && current.contains(focused);
-        const mapOpen = current.querySelector<HTMLDetailsElement>('.sky-map')?.open;
         const scroll = { left: window.scrollX, top: window.scrollY, behavior: 'instant' } as const;
         keepSelectedOptions(current, replacement);
         listeners.abort();
-        const previous = current;
         current.replaceWith(replacement);
         listeners = new AbortController();
         current = replacement;
         initializeCatalog(current, listeners.signal);
-        const newMap = current.querySelector<HTMLDetailsElement>('.sky-map');
-        if (newMap && mapOpen !== undefined) newMap.open = mapOpen;
-        if (restore) restoreFocus(previous, current, focused);
+        if (restore) restoreFocus(current, focused);
         window.scrollTo(scroll);
 
         seen.add(revision);
