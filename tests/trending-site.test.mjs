@@ -69,12 +69,14 @@ test('period pages publish the upstream order and bilingual repository introduct
     repositories: [first, second, third],
     trending: {
       daily: {
-        ...snapshot([['second', 1, 18]], '2026-12-09T03:00:00Z', 3),
+        ...snapshot([['second', 1, 18]], '2026-12-09T14:45:00Z', 5),
         incomplete: false,
         entries: [
           { id: 'second', position: 1, stars: 18, previousPosition: 3, previousSamplePosition: 1 },
           { id: '1234', owner: 'source', name: 'recently-ranked', position: 2, stars: 7, previousPosition: null, previousSamplePosition: 4 },
           { id: 'first', position: 3, previousPosition: 2, previousSamplePosition: null },
+          { id: 'third', position: 4, previousPosition: 4, previousSamplePosition: 5 },
+          { id: '1235', owner: 'source', name: 'unknown-baseline', position: 5, previousSamplePosition: 2 },
         ],
       },
       weekly: snapshot([['third', 1, null, 3, null], ['second', 2, null, 2, 2]], '2026-12-06T03:00:00Z'),
@@ -129,7 +131,7 @@ test('period pages publish the upstream order and bilingual repository introduct
       assert.doesNotMatch(chart, /data-sky-atlas/);
     }
     assert.doesNotMatch(all, /<h1\b[^>]*visually-hidden/);
-    assert.deepEqual(ids(daily), ['second', '1234', 'first']);
+    assert.deepEqual(ids(daily), ['second', '1234', 'first', 'third', '1235']);
     assert.deepEqual(ids(weekly), ['third', 'second']);
     assert.deepEqual(ids(monthly), ['first']);
     assert.deepEqual(ids(all), ['first', 'third', 'second']);
@@ -137,7 +139,7 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.ok(map);
     assert.doesNotMatch(map, /class="sky-trace"|data-count=|<line\b/);
     const links = [...map.matchAll(/<a\b(?=[^>]*\bdata-sky-point\b)[^>]*>[\s\S]*?<\/a>/g)].map(([link]) => link);
-    const expected = [['example', 'second'], ['source', 'recently-ranked'], ['example', 'first']];
+    const expected = [['example', 'second'], ['source', 'recently-ranked'], ['example', 'first'], ['example', 'third']];
     assert.equal(links.length, expected.length);
     for (const [index, [owner, name]] of expected.entries()) {
       const link = links[index];
@@ -211,6 +213,7 @@ test('period pages publish the upstream order and bilingual repository introduct
       }
     }
     assert.doesNotMatch(daily, /class="sky-coverage"/);
+    assert.doesNotMatch(daily, /trending-change-recent/);
     const regular = daily.match(/<article[^>]+data-repository="first"[\s\S]*?<\/article>/)?.[0];
     assert.ok(regular);
     assert.match(regular, /<dl class="repository-highlights">/);
@@ -220,22 +223,29 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.match(regular, /data-connections="true"/);
     assert.match(regular, /class="trending-change" data-direction="down"[^>]*><span aria-hidden="true">↓1<\/span>/);
     assert.ok(regular.includes(prefix ? 'Compared with yesterday’s ranking' : '어제 순위 대비'));
-    assert.match(regular, /class="trending-change trending-change-recent" data-direction="new"[^>]*><span aria-hidden="true">NEW<\/span>/);
     assert.ok(regular.includes(`class="repository-link" href="/${prefix}repositories/example/first/"`));
     assert.match(regular, /href="https:\/\/github\.com\/example\/first"[^>]*target="_blank"/);
     const overviewOnly = daily.match(/<article[^>]+data-repository="second"[\s\S]*?<\/article>/)?.[0];
     assert.ok(overviewOnly);
     assert.doesNotMatch(overviewOnly, /class="repository-highlights"/);
     assert.match(overviewOnly, /class="trending-change" data-direction="up"[^>]*><span aria-hidden="true">↑2<\/span>/);
-    assert.doesNotMatch(overviewOnly, /trending-change-recent/);
     const trendingOnly = daily.match(/<article[^>]+data-repository="1234"[\s\S]*?<\/article>/)?.[0];
     assert.ok(trendingOnly?.includes(prefix ? 'A repository overview is being prepared.' : '저장소 소개를 준비 중입니다.'));
     assert.ok(trendingOnly?.includes('href="https://github.com/source/recently-ranked"'));
     assert.ok(trendingOnly?.includes(`class="repository-link" href="/${prefix}repositories/source/recently-ranked/"`));
     assert.match(trendingOnly, /class="trending-change" data-direction="new"[^>]*><span aria-hidden="true">NEW<\/span>/);
-    assert.match(trendingOnly, /class="trending-change trending-change-recent" data-direction="up"[^>]*><span aria-hidden="true">↑2<\/span>/);
     assert.match(trendingOnly, /<dd>\+7<\/dd>/);
     assert.doesNotMatch(trendingOnly, /data-(compare|stars|observed)|<template>/);
+    const unchanged = daily.match(/<article[^>]+data-repository="third"[\s\S]*?<\/article>/)?.[0];
+    assert.ok(unchanged);
+    assert.match(unchanged, /class="trending-change" data-direction="unchanged"/);
+    assert.ok(unchanged.includes(prefix ? '>Same</span>' : '>유지</span>'));
+    assert.ok(unchanged.includes(prefix
+      ? '<span class="visually-hidden">Compared with yesterday’s ranking · Rank unchanged</span>'
+      : '<span class="visually-hidden">어제 순위 대비 · 순위 유지</span>'));
+    const missingBaseline = daily.match(/<article[^>]+data-repository="1235"[\s\S]*?<\/article>/)?.[0];
+    assert.ok(missingBaseline);
+    assert.doesNotMatch(missingBaseline, /trending-change/);
     const pending = await page(`${prefix}repositories/source/recently-ranked`);
     assert.match(pending, /id="analysis-heading"/);
     assert.match(pending, /id="file-graph-heading"/);

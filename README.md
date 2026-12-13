@@ -55,9 +55,11 @@ Each period preserves GitHub's rank order and displays the time at which
 the snapshot was collected. Daily ranks compare with yesterday, weekly
 ranks with last week, and monthly ranks with last month in Asia/Seoul.
 The comparison uses the final available observation in that calendar
-period and matches entries by GitHub repository ID. A separate Recent
-badge shows changes since the preceding observation. Each comparison
-labels a new entry only when its baseline observation was complete.
+period and matches entries by GitHub repository ID. Daily badges show
+entries new to the day, ranks that moved, and ranks that stayed the same.
+Weekly and monthly rankings also show a separate Recent badge for changes
+since the preceding observation. Each comparison labels a new entry only
+when its baseline observation was complete.
 Ranked projects receive a detail page as soon as
 their public identity is known. The private app collects their observations,
 then the detail fills in as the introduction and file connections finish.

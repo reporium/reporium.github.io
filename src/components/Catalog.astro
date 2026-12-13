@@ -28,6 +28,7 @@ const paths = { daily: '/', weekly: '/weekly/', monthly: '/monthly/', all: '/rep
 const periodLabels = { daily: t.trendingToday, weekly: t.trendingWeekly, monthly: t.trendingMonthly };
 const comparisonLabels = { daily: t.trendingRankYesterday, weekly: t.trendingRankLastWeek, monthly: t.trendingRankLastMonth };
 const isTrending = view !== 'all';
+const isDaily = view === 'daily';
 const title = isTrending ? `${t.trendingTitle} · ${periodLabels[view]}` : t.title;
 const description = isTrending ? t.trendingDescription : t.catalogDescription;
 const snapshot = isTrending ? catalog.trending?.[view] : undefined;
@@ -76,8 +77,12 @@ const skyPoints = isTrending ? listed.slice(0, 4).flatMap((repository) => {
 }) : [];
 
 function rankChange(current: number | undefined, baseline: number | null | undefined, scope?: string) {
-  if (current === undefined || baseline === undefined || current === baseline) return;
+  if (current === undefined || baseline === undefined) return;
   const prefix = scope ? `${scope} · ` : '';
+  if (current === baseline) {
+    if (isDaily) return { direction: 'unchanged', badge: t.trendingRankSame, label: `${prefix}${t.trendingRankUnchanged}` };
+    return;
+  }
   if (baseline === null) return { direction: 'new', badge: 'NEW', label: `${prefix}${t.trendingNewEntry}` };
   const movement = baseline - current;
   const up = movement > 0;
@@ -271,8 +276,12 @@ function rankChange(current: number | undefined, baseline: number | null | undef
               const highlights = catalogHighlights(analysis, locale, summary);
               const entry = sourceEntries.get(id);
               const sourceRank = entry?.position;
-              const periodChange = rankChange(sourceRank, entry?.previousPosition, calendarComparison);
-              const recentChange = rankChange(sourceRank, entry?.previousSamplePosition, t.trendingRankPreviousSample);
+              const periodChange = isDaily && !calendarComparison
+                ? undefined
+                : rankChange(sourceRank, entry?.previousPosition, calendarComparison);
+              const recentChange = isDaily
+                ? undefined
+                : rankChange(sourceRank, entry?.previousSamplePosition, t.trendingRankPreviousSample);
               const repositorySubjects = subjects.get(id) ?? [];
               const group = topicGroups.find(({ id }) => repositorySubjects.includes(id));
               const subjectLabel = group?.children.find(({ id }) => repositorySubjects.includes(id))?.label ?? group?.label;
@@ -657,6 +666,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
   }
   .trending-change[data-direction="up"] { color: var(--growth-up); }
   .trending-change[data-direction="down"] { color: var(--growth-down); }
+  .trending-change[data-direction="unchanged"] { color: var(--text-muted); font-family: var(--sans); }
   .trending-change-recent { background: var(--page); box-shadow: inset 0 0 0 1px var(--line); }
   .trending-change-recent small { display: block; color: var(--text-muted); font-family: var(--sans); font-size: 0.6rem; }
 
