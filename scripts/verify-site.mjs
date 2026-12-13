@@ -18,6 +18,16 @@ const requiredLanguages = new Map([
   ['en/analysis/index.html', 'en'],
   ['404.html', 'ko'],
 ]);
+const rankingPages = new Map([
+  ['index.html', 'daily'],
+  ['weekly/index.html', 'weekly'],
+  ['monthly/index.html', 'monthly'],
+  ['en/index.html', 'daily'],
+  ['en/weekly/index.html', 'weekly'],
+  ['en/monthly/index.html', 'monthly'],
+]);
+const observationPath = 'observations.json';
+const revisionPattern = /^[a-f0-9]{64}$/u;
 const textExtensions = new Set(['.css', '.html', '.js', '.json', '.svg', '.txt', '.xml']);
 const binaryExtensions = new Set(['.avif', '.ico', '.jpeg', '.jpg', '.png', '.webp', '.woff', '.woff2']);
 const credentialPatterns = [
@@ -58,6 +68,7 @@ function inspectHtml(source, path) {
   const ids = new Set();
   const nodes = [parse(source)];
   let language;
+  const rankingCatalogs = [];
 
   while (nodes.length > 0) {
     const node = nodes.pop();
@@ -69,6 +80,13 @@ function inspectHtml(source, path) {
     }
     if (node.content) {
       nodes.push(node.content);
+    }
+    if (node.tagName === 'section' && node.attrs.some(({ name }) => name === 'data-catalog')) {
+      const attributes = new Map(node.attrs.map(({ name, value }) => [name, value]));
+      rankingCatalogs.push({
+        view: attributes.get('data-view'),
+        revision: attributes.get('data-live-revision'),
+      });
     }
     for (const { name, value } of node.attrs ?? []) {
       if (node.tagName === 'html' && name === 'lang') {
@@ -92,7 +110,25 @@ function inspectHtml(source, path) {
   if ((required && language !== required) || (language !== 'ko' && language !== 'en')) {
     throw new Error(`Missing or incorrect HTML language in ${path}.`);
   }
-  return { links, ids };
+  return { links, ids, rankingCatalogs };
+}
+
+function verifyObservationVersions(payload, documents) {
+  const periods = new Set(rankingPages.values());
+  const versions = payload?.observations;
+  if (payload?.schemaVersion !== 1 || Object.keys(payload).length !== 2
+    || !versions || Object.keys(versions).length !== periods.size
+    || [...periods].some((period) => typeof versions[period] !== 'string'
+      || !revisionPattern.test(versions[period]))) {
+    throw new Error('Invalid public observation revisions.');
+  }
+
+  for (const [path, period] of rankingPages) {
+    const catalogs = documents.get(path)?.rankingCatalogs;
+    if (catalogs?.length !== 1 || catalogs[0].view !== period || catalogs[0].revision !== versions[period]) {
+      throw new Error(`Mismatched public observation revision in ${path}.`);
+    }
+  }
 }
 
 function verifyLink(reference, source, files, documents) {
@@ -129,6 +165,9 @@ async function verifySite() {
       throw new Error(`Missing required Pages artifact ${path}.`);
     }
   }
+  if (!files.has(observationPath) || files.get(observationPath).bytes > 1024) {
+    throw new Error('Missing or oversized public observation revisions.');
+  }
 
   const totalBytes = Array.from(files.values()).reduce((sum, entry) => sum + entry.bytes, 0);
   if (totalBytes >= maximumBytes) {
@@ -136,6 +175,7 @@ async function verifySite() {
   }
 
   const documents = new Map();
+  let observationFeed;
   for (const [path, { extension }] of files) {
     if (!textExtensions.has(extension)) {
       continue;
@@ -145,7 +185,10 @@ async function verifySite() {
       throw new Error(`Possible credential in Pages artifact ${path}.`);
     }
     if (extension === '.json') {
-      try { JSON.parse(source); } catch { throw new Error(`Invalid public JSON in ${path}.`); }
+      try {
+        const parsed = JSON.parse(source);
+        if (path === observationPath) observationFeed = parsed;
+      } catch { throw new Error(`Invalid public JSON in ${path}.`); }
     }
     if (extension === '.html') {
       documents.set(path, inspectHtml(source, path));
@@ -157,6 +200,7 @@ async function verifySite() {
       verifyLink(reference, path, files, documents);
     }
   }
+  verifyObservationVersions(observationFeed, documents);
 
   console.log(`Verified ${documents.size} static pages and ${files.size} files (${totalBytes.toLocaleString('en-US')} bytes).`);
 }

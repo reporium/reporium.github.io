@@ -62,6 +62,10 @@ Ranked projects receive a detail page as soon as
 their public identity is known. The private app collects their observations,
 then the detail fills in as the introduction and file connections finish.
 Each ranking shows the period star count when GitHub reports it.
+An open ranking page checks a small public revision file every fifteen seconds
+while visible. When a newer snapshot is available, it updates the ranking in
+place and keeps the current filters. Both the ranking and the revision file
+are built by Astro and served through GitHub Pages.
 The searchable tracked catalog is available
 at `/repositories/`. The same pages are available under `/en/`.
 

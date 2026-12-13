@@ -20,6 +20,20 @@ const pageLanguages = {
   'en/analysis/index.html': 'en',
   '404.html': 'ko',
 };
+const rankingPages = {
+  'index.html': 'daily',
+  'weekly/index.html': 'weekly',
+  'monthly/index.html': 'monthly',
+  'en/index.html': 'daily',
+  'en/weekly/index.html': 'weekly',
+  'en/monthly/index.html': 'monthly',
+};
+const observations = { daily: 'a'.repeat(64), weekly: 'b'.repeat(64), monthly: 'c'.repeat(64) };
+
+function rankingMarker(path, revision = observations[rankingPages[path]]) {
+  const view = rankingPages[path];
+  return view ? `<section data-catalog data-view="${view}" data-live-revision="${revision}"></section>` : '';
+}
 
 async function siteFixture(testContext) {
   const cwd = await mkdtemp(join(tmpdir(), 'reporium-pages-'));
@@ -32,8 +46,9 @@ async function siteFixture(testContext) {
   };
 
   for (const [path, language] of Object.entries(pageLanguages)) {
-    await write(path, `<!doctype html><html lang="${language}"><main id="start"></main></html>`);
+    await write(path, `<!doctype html><html lang="${language}"><main id="start"></main>${rankingMarker(path)}</html>`);
   }
+  await write('observations.json', JSON.stringify({ schemaVersion: 1, observations }));
 
   return {
     dist,
@@ -44,12 +59,23 @@ async function siteFixture(testContext) {
 
 test('validates localized routes and internal assets at the domain root', async (t) => {
   const { verify, write } = await siteFixture(t);
-  await write('index.html', '<html lang="ko"><a href="/en/#start">English</a><a href="/weekly/">이번 주</a><link rel="stylesheet" href="/_astro/main.css"></html>');
+  await write('index.html', `<html lang="ko"><a href="/en/#start">English</a><a href="/weekly/">이번 주</a><link rel="stylesheet" href="/_astro/main.css">${rankingMarker('index.html')}</html>`);
   await write('_astro/main.css', 'body {}');
   const result = verify();
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Verified 11 static pages and 12 files/);
+  assert.match(result.stdout, /Verified 11 static pages and 13 files/);
+});
+
+test('requires matching published observation revisions in every ranked route', async (t) => {
+  const { verify, write, dist } = await siteFixture(t);
+  await write('observations.json', JSON.stringify({ schemaVersion: 1, observations: { ...observations, daily: 'invalid' } }));
+  assert.match(verify().stderr, /Invalid public observation revisions/);
+  await write('observations.json', JSON.stringify({ schemaVersion: 1, observations }));
+  await write('en/weekly/index.html', `<html lang="en">${rankingMarker('en/weekly/index.html', observations.daily)}</html>`);
+  assert.match(verify().stderr, /Mismatched public observation revision in en\/weekly\/index\.html/);
+  await rm(join(dist, 'observations.json'));
+  assert.match(verify().stderr, /Missing or oversized public observation revisions/);
 });
 
 test('requires both localized analysis pages', async (t) => {

@@ -8,6 +8,7 @@ import '../styles/sky-masthead.css';
 import { compareByGrowth, netStarGrowth, trendingPeriods, type Repository, type TrendingPeriod } from '../lib/catalog';
 import { dateTime, localizedPath, messages, number, windowLabel, type Locale } from '../lib/i18n';
 import { catalog } from '../lib/publication';
+import { observationVersions } from '../lib/observation-versions';
 import { catalogFileSearchPaths, catalogHighlights, catalogSummary } from '../lib/catalog-summary';
 import { classifyRepository, topicGroups } from '../lib/taxonomy';
 import { repositoryDestination } from '../lib/repository-paths';
@@ -86,7 +87,14 @@ function rankChange(current: number | undefined, baseline: number | null | undef
 }
 ---
 <Site locale={locale} title={title} description={description} path={paths[view]}>
-  <section class="catalog-section sky-catalog" aria-labelledby="catalog-heading" data-catalog data-view={view}>
+  <section
+    class="catalog-section sky-catalog"
+    aria-labelledby="catalog-heading"
+    data-catalog
+    data-view={view}
+    data-live-revision={isTrending ? observationVersions[view] : undefined}
+    data-live-updated={isTrending ? t.trendingLiveUpdated : undefined}
+  >
     <header class:list={['sky-masthead', { 'sky-masthead-compact': !isTrending }]}>
       <div class="container sky-layout">
         <div class="sky-heading">
@@ -381,6 +389,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
       </div>
     )}
   </section>
+  {isTrending && <p class="visually-hidden" role="status" aria-atomic="true" data-live-status></p>}
   <script src="../scripts/catalog.ts"></script>
 </Site>
 
