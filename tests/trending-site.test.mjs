@@ -57,8 +57,8 @@ test('period pages publish the upstream order and bilingual repository introduct
     previousSampleObservedAt,
     sourceCount,
     incomplete: sourceCount > entries.length,
-    entries: entries.map(([id, position, stars = null, previousPosition, previousSamplePosition]) => ({
-      id, position, stars, previousPosition, previousSamplePosition,
+    entries: entries.map(([id, position, stars = null, previousPosition, previousSamplePosition, owner, name]) => ({
+      id, position, stars, previousPosition, previousSamplePosition, owner, name,
     })),
   });
   const exportPath = join(directory, 'export.json');
@@ -79,8 +79,18 @@ test('period pages publish the upstream order and bilingual repository introduct
           { id: '1235', owner: 'source', name: 'unknown-baseline', position: 5, previousSamplePosition: 2 },
         ],
       },
-      weekly: snapshot([['third', 1, null, 3, null], ['second', 2, null, 2, 2]], '2026-12-06T03:00:00Z'),
-      monthly: snapshot([['first', 4, 0, undefined, 2]], undefined, 4),
+      weekly: snapshot([
+        ['third', 1, null, 3, null],
+        ['second', 2, null, 2, 4],
+        ['1234', 3, null, null, 3, 'source', 'recently-ranked'],
+        ['1235', 4, null, undefined, 2, 'source', 'unknown-baseline'],
+      ], '2026-12-06T14:45:00Z'),
+      monthly: snapshot([
+        ['first', 4, 0, 2, 7],
+        ['third', 5, null, 5, null],
+        ['1234', 6, null, null, 6, 'source', 'recently-ranked'],
+        ['1235', 7, null, undefined, 8, 'source', 'unknown-baseline'],
+      ], '2026-11-30T14:45:00Z', 7),
     },
   }));
   await exec(join(project, 'node_modules/.bin/astro'), ['build'], {
@@ -132,8 +142,8 @@ test('period pages publish the upstream order and bilingual repository introduct
     }
     assert.doesNotMatch(all, /<h1\b[^>]*visually-hidden/);
     assert.deepEqual(ids(daily), ['second', '1234', 'first', 'third', '1235']);
-    assert.deepEqual(ids(weekly), ['third', 'second']);
-    assert.deepEqual(ids(monthly), ['first']);
+    assert.deepEqual(ids(weekly), ['third', 'second', '1234', '1235']);
+    assert.deepEqual(ids(monthly), ['first', 'third', '1234', '1235']);
     assert.deepEqual(ids(all), ['first', 'third', 'second']);
     const map = daily.match(/<nav class="sky-chart"[^>]*>[\s\S]*?<\/nav>/)?.[0];
     assert.ok(map);
@@ -265,14 +275,31 @@ test('period pages publish the upstream order and bilingual repository introduct
     assert.ok(daily.includes(prefix ? 'Stars today' : '오늘 얻은 별'));
     assert.ok(daily.includes('<dd>+18</dd>'));
     assert.ok(!weekly.includes('class="period-stars"'));
-    assert.equal(weekly.match(/class="trending-change"/g)?.length, 1);
-    assert.match(weekly, /data-direction="up"[^>]*><span aria-hidden="true">↑2<\/span>/);
-    assert.ok(weekly.includes(prefix ? 'Compared with last week’s ranking' : '지난주 순위 대비'));
-    assert.match(weekly, /class="trending-change trending-change-recent" data-direction="new"/);
-    assert.match(monthly, /class="trending-change trending-change-recent" data-direction="down"[^>]*><span aria-hidden="true">↓2<\/span>/);
-    assert.ok(monthly.includes(prefix ? 'Compared with the last observation' : '직전 관측 대비'));
-    assert.ok(monthly.includes(prefix ? '<small aria-hidden="true">Recent</small>' : '<small aria-hidden="true">최근</small>'));
-    assert.doesNotMatch(monthly, /class="trending-change"/);
+    for (const [html, scope, expectedBadges] of [
+      [weekly, prefix ? 'Compared with last week’s ranking' : '지난주 순위 대비', [
+        ['third', 'up', '↑2'],
+        ['second', 'unchanged', '-'],
+        ['1234', 'new', 'NEW'],
+      ]],
+      [monthly, prefix ? 'Compared with last month’s ranking' : '지난달 순위 대비', [
+        ['first', 'down', '↓2'],
+        ['third', 'unchanged', '-'],
+        ['1234', 'new', 'NEW'],
+      ]],
+    ]) {
+      const badges = [];
+      for (const [row, id] of html.matchAll(/<article[^>]+data-repository="([^"]+)"[\s\S]*?<\/article>/g)) {
+        for (const [, direction, glyph] of row.matchAll(/class="trending-change" data-direction="([^"]+)"[^>]*><span aria-hidden="true">([^<]+)<\/span>/g)) {
+          badges.push([id, direction, glyph]);
+          assert.ok(row.includes(`<span class="visually-hidden">${scope} · `));
+          if (direction === 'unchanged') {
+            assert.ok(row.includes(`${scope} · ${prefix ? 'Rank unchanged' : '순위 유지'}</span>`));
+          }
+        }
+      }
+      assert.deepEqual(badges, expectedBadges);
+      assert.doesNotMatch(html, /trending-change-recent|Compared with the last observation|직전 관측 대비/);
+    }
     assert.doesNotMatch(all, /class="trending-change(?: |")/);
     assert.doesNotMatch(all, /class="trending-periods"/);
   }

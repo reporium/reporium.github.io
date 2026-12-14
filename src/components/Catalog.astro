@@ -28,7 +28,6 @@ const paths = { daily: '/', weekly: '/weekly/', monthly: '/monthly/', all: '/rep
 const periodLabels = { daily: t.trendingToday, weekly: t.trendingWeekly, monthly: t.trendingMonthly };
 const comparisonLabels = { daily: t.trendingRankYesterday, weekly: t.trendingRankLastWeek, monthly: t.trendingRankLastMonth };
 const isTrending = view !== 'all';
-const isDaily = view === 'daily';
 const title = isTrending ? `${t.trendingTitle} · ${periodLabels[view]}` : t.title;
 const description = isTrending ? t.trendingDescription : t.catalogDescription;
 const snapshot = isTrending ? catalog.trending?.[view] : undefined;
@@ -76,13 +75,10 @@ const skyPoints = isTrending ? listed.slice(0, 4).flatMap((repository) => {
   }] : [];
 }) : [];
 
-function rankChange(current: number | undefined, baseline: number | null | undefined, scope?: string) {
-  if (current === undefined || baseline === undefined) return;
-  const prefix = scope ? `${scope} · ` : '';
-  if (current === baseline) {
-    if (isDaily) return { direction: 'unchanged', badge: '-', label: `${prefix}${t.trendingRankUnchanged}` };
-    return;
-  }
+function rankChange(current: number | undefined, baseline: number | null | undefined, scope: string | undefined) {
+  if (current === undefined || baseline === undefined || scope === undefined) return;
+  const prefix = `${scope} · `;
+  if (current === baseline) return { direction: 'unchanged', badge: '-', label: `${prefix}${t.trendingRankUnchanged}` };
   if (baseline === null) return { direction: 'new', badge: 'NEW', label: `${prefix}${t.trendingNewEntry}` };
   const movement = baseline - current;
   const up = movement > 0;
@@ -276,12 +272,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
               const highlights = catalogHighlights(analysis, locale, summary);
               const entry = sourceEntries.get(id);
               const sourceRank = entry?.position;
-              const periodChange = isDaily && !calendarComparison
-                ? undefined
-                : rankChange(sourceRank, entry?.previousPosition, calendarComparison);
-              const recentChange = isDaily
-                ? undefined
-                : rankChange(sourceRank, entry?.previousSamplePosition, t.trendingRankPreviousSample);
+              const periodChange = rankChange(sourceRank, entry?.previousPosition, calendarComparison);
               const repositorySubjects = subjects.get(id) ?? [];
               const group = topicGroups.find(({ id }) => repositorySubjects.includes(id));
               const subjectLabel = group?.children.find(({ id }) => repositorySubjects.includes(id))?.label ?? group?.label;
@@ -314,13 +305,12 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                 >
                   {sourceRank !== undefined && <div class="trending-rank">
                     <span class="trending-position"><span class="visually-hidden">{t.trendingPosition} </span><span aria-hidden="true">#</span>{number(sourceRank, locale)}</span>
-                    {[periodChange, recentChange].map((change, index) => change && (
-                      <span class:list={['trending-change', { 'trending-change-recent': index === 1 }]} data-direction={change.direction} title={change.label}>
-                        <span aria-hidden="true">{change.badge}</span>
-                        {index === 1 && <small aria-hidden="true">{t.trendingRankRecent}</small>}
-                        <span class="visually-hidden">{change.label}</span>
+                    {periodChange && (
+                      <span class="trending-change" data-direction={periodChange.direction} title={periodChange.label}>
+                        <span aria-hidden="true">{periodChange.badge}</span>
+                        <span class="visually-hidden">{periodChange.label}</span>
                       </span>
-                    ))}
+                    )}
                   </div>}
                   <div class="repository-top">
                     <div class="repository-name-line">
@@ -667,8 +657,6 @@ function rankChange(current: number | undefined, baseline: number | null | undef
   .trending-change[data-direction="up"] { color: var(--growth-up); }
   .trending-change[data-direction="down"] { color: var(--growth-down); }
   .trending-change[data-direction="unchanged"] { color: var(--text-muted); font-family: var(--sans); }
-  .trending-change-recent { background: var(--page); box-shadow: inset 0 0 0 1px var(--line); }
-  .trending-change-recent small { display: block; color: var(--text-muted); font-family: var(--sans); font-size: 0.6rem; }
 
   .sky-catalog .repository-top { align-content: start; gap: 0.44rem; }
   .sky-catalog .repository-top h2 { font-size: clamp(1.14rem, 1.55vw, 1.44rem); line-height: 1.24; font-weight: 730; }
