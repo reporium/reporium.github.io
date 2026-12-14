@@ -1,6 +1,6 @@
 ---
 import type { Repository } from '../lib/catalog';
-import { catalogSummary } from '../lib/catalog-summary';
+import { catalogSummary, normalizeDescriptionOpening } from '../lib/catalog-summary';
 import { messages, type Locale } from '../lib/i18n';
 import NewTabLink from './NewTabLink.astro';
 
@@ -8,14 +8,13 @@ interface Props {
   locale: Locale;
   analysis: Repository['analysis'];
   overview: Repository['overview'];
-  description: string | undefined;
+  description: Repository['description'];
   repositoryUrl: string;
 }
 
 const { locale, analysis, overview, description, repositoryUrl } = Astro.props;
 const t = messages[locale];
-const fallback = overview?.summary[locale] ?? description;
-const purpose = analysis && (catalogSummary({ analysis, overview, description: null }, locale) ?? analysis.summary[locale]);
+const purpose = catalogSummary({ analysis, overview, description }, locale);
 const sections = [
   [t.analysisFeatures, analysis?.features?.[locale]],
   [t.analysisArchitecture, analysis?.architecture?.[locale]],
@@ -23,11 +22,11 @@ const sections = [
 ] as const;
 const listMarker = /^(?:\d+[.)]|[-*•])\s+/u;
 ---
-<section class:list={['detail-section', 'analysis-panel', { 'analysis-empty': !analysis && !fallback }]} aria-labelledby="analysis-heading">
+<section class:list={['detail-section', 'analysis-panel', { 'analysis-empty': !analysis && !purpose }]} aria-labelledby="analysis-heading">
   <h2 id="analysis-heading" tabindex="-1">{t.analysis}</h2>
+  {purpose && <p class="analysis-lead">{purpose}</p>}
   {analysis ? (
     <>
-      <p class="analysis-lead">{purpose}</p>
       {sections.some(([, content]) => content) && (
         <div class="analysis-sections">
           {sections.map(([title, content]) => {
@@ -38,8 +37,8 @@ const listMarker = /^(?:\d+[.)]|[-*•])\s+/u;
               <section class="analysis-section">
                 <h3>{title}</h3>
                 <div class="analysis-copy">
-                  {list ? <ul>{lines.map((line) => <li>{line.replace(listMarker, '')}</li>)}</ul>
-                    : lines.map((line) => <p>{line}</p>)}
+                  {list ? <ul>{lines.map((line) => <li>{normalizeDescriptionOpening(line.replace(listMarker, ''), locale)}</li>)}</ul>
+                    : lines.map((line) => <p>{normalizeDescriptionOpening(line, locale)}</p>)}
                 </div>
               </section>
             );
@@ -50,9 +49,8 @@ const listMarker = /^(?:\d+[.)]|[-*•])\s+/u;
         {t.commit} <NewTabLink href={`${repositoryUrl}/commit/${analysis.sourceCommit}`}><code>{analysis.sourceCommit.slice(0, 12)}</code></NewTabLink>
       </p>
     </>
-  ) : fallback ? (
+  ) : purpose ? (
     <>
-      <p class="analysis-lead">{fallback}</p>
       <p class="muted">{t.analysisUnavailable}</p>
       {overview && <p class="muted"><NewTabLink href={repositoryUrl}>{t.overviewSource}</NewTabLink></p>}
     </>

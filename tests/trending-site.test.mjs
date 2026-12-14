@@ -208,13 +208,12 @@ test('period pages publish the upstream order and bilingual repository introduct
       assert.doesNotMatch(shortcuts, /sky-point-gain|data-sky-gain|data-stars-label|★|>\s*[+−-]\d/);
     }
     assert.match(daily, /class="trending-position".*?#<\/span>3<\/span>/s);
-    for (const summary of prefix
-      ? [first.analysis.summary.en, second.overview.summary.en]
-      : [first.analysis.summary.ko, second.overview.summary.ko]) {
+    const purpose = prefix ? 'The first detailed introduction.' : '첫 저장소의 자세한 소개입니다.';
+    for (const summary of [purpose, prefix ? second.overview.summary.en : second.overview.summary.ko]) {
       assert.ok(daily.includes(`class="repository-description">${summary}</p>`));
     }
     for (const listing of [monthly, all]) {
-      assert.ok(listing.includes(`class="repository-description">${prefix ? first.analysis.summary.en : first.analysis.summary.ko}</p>`));
+      assert.ok(listing.includes(`class="repository-description">${purpose}</p>`));
     }
     for (const listing of [daily, weekly, monthly, all]) {
       assert.doesNotMatch(listing, /repository-connection-preview|파일 연결 예시|Example connection/);

@@ -38,7 +38,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
       id: 'fixture-one',
       owner: 'example',
       name: '.github',
-      description: { ko: '예시 도구', en: markup },
+      description: { ko: '예시 도구', en: `This repository is ${markup}` },
       language: 'TypeScript',
       license: 'MIT',
       topics: ['tools'],
@@ -50,10 +50,13 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
         { at: '2026-12-08T00:00:00Z', stars: 15, forks: 4 },
       ],
       analysis: {
-        summary: { ko: '검증용 분석', en: '<strong>Example analysis</strong>' },
+        summary: {
+          ko: '이 프로젝트는 검증용 분석입니다. 추가 세부 내용입니다.',
+          en: 'This project is <strong>Example analysis</strong>',
+        },
         sourceCommit: 'a'.repeat(40),
         features: { ko: '문서를 만듭니다.', en: '<strong>Generates documentation.</strong>' },
-        architecture: { ko: '정적 생성 구조입니다.', en: 'Statically generated.' },
+        architecture: { ko: '프로젝트는 정적 생성 구조입니다.', en: 'Statically generated.' },
         limitations: { ko: '호환성은 미확인입니다.', en: 'Compatibility remains unverified.' },
         evidence: ['README.md', 'packages/example/package.json', 'packages/example/src/index.ts'],
         fileRoles: [
@@ -78,7 +81,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
           analysis: null,
           fileGraph: { ...fileGraph, filesScanned: 0, edges: [] },
           overview: {
-            summary: { ko: '간단한 저장소 소개', en: '<strong>Short overview</strong>' },
+            summary: { ko: '이 저장소는 간단한 저장소 소개입니다.', en: 'This repository is <strong>Short overview</strong>' },
             observedAt: '2026-12-09T00:00:00Z',
           },
         },
@@ -109,10 +112,12 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     const enIndex = await readFile(join(app, 'dist/en/repositories/index.html'), 'utf8');
     assert.match(koDetail, /id="analysis-heading" tabindex="-1">저장소 소개<\/h2>/);
     assert.match(enDetail, /id="analysis-heading" tabindex="-1">Repository overview<\/h2>/);
-    assert.match(koDetail, /<p class="analysis-lead">검증용 분석<\/p>/);
+    assert.match(koDetail, /<p class="analysis-lead">검증용 분석입니다\.<\/p>/);
+    assert.match(koDetail, /<meta name="description" content="검증용 분석입니다\."/);
+    assert.match(koDetail, /<p>정적 생성 구조입니다\.<\/p>/);
     assert.match(enDetail, /<p class="analysis-lead">&lt;strong&gt;Example analysis&lt;\/strong&gt;<\/p>/);
     assert.doesNotMatch(enDetail, /Example tool|><strong>Example analysis<\/strong>/);
-    assert.match(koBrief, /간단한 저장소 소개/);
+    assert.match(koBrief, /<p class="analysis-lead">간단한 저장소 소개입니다\.<\/p>/);
     assert.match(enBrief, /&lt;strong&gt;Short overview&lt;\/strong&gt;/);
     assert.doesNotMatch(enBrief, /><strong>Short overview<\/strong>|Example tool|\/blob\//);
     assert.match(enBrief, /href="https:\/\/github\.com\/example\/brief-overview"[^>]*target="_blank"[^>]*>Based on the GitHub repository description/);

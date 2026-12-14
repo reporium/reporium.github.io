@@ -12,6 +12,7 @@ import { archive, archivePath } from '../lib/archive';
 import { archiveMessages } from '../lib/archive-messages';
 import '../styles/archive.css';
 import { classifyRepository, topicGroups } from '../lib/taxonomy';
+import { catalogSummary } from '../lib/catalog-summary';
 
 interface Props {
   locale: Locale;
@@ -28,7 +29,7 @@ const savedText = archiveMessages[locale];
 const t = messages[locale];
 const { owner, name, description, license, language, stars, forks, observedAt, analysis, overview, topics } = repository;
 const title = `${owner}/${name}`;
-const descriptionText = description?.[locale];
+const descriptionText = catalogSummary(repository, locale);
 const path = archiveRelease ? `/archive/releases/${archiveRelease}/repositories/${repository.id}/` : archiveHash ? archivePath('ko', repository.id, archiveHash) : repositoryPath('ko', owner, name);
 const repositoryUrl = githubUrl(repository);
 const categoryIds = new Set(classifyRepository(repository));
@@ -46,7 +47,7 @@ const ranking = Astro.props.ranking === undefined ? catalog.ranking : Astro.prop
 const { windowHours, baselineToleranceHours } = ranking ?? catalog.ranking;
 const growth = ranking === null ? null : netStarGrowth(repository, windowHours, baselineToleranceHours);
 ---
-<Site locale={locale} title={title} description={analysis?.summary[locale] ?? overview?.summary[locale] ?? descriptionText ?? title} path={path}>
+<Site locale={locale} title={title} description={descriptionText ?? title} path={path}>
   <article class="container content-page repository-detail observation-record">
     <a class="section-meta detail-back" href={returnPath}>← {returnLabel}</a>
     {archivedAt && <aside class="saved-notice">
@@ -113,7 +114,7 @@ const growth = ranking === null ? null : netStarGrowth(repository, windowHours, 
       <a href="#history-heading">{t.history}</a>
     </nav>
     <div class="observation-panels">
-      <RepositoryAnalysis locale={locale} analysis={analysis} overview={overview} description={descriptionText} repositoryUrl={repositoryUrl} />
+      <RepositoryAnalysis locale={locale} analysis={analysis} overview={overview} description={description} repositoryUrl={repositoryUrl} />
       {repository.fileGraph ? <FileGraphDiagram graph={repository.fileGraph} analysis={analysis} locale={locale} repositoryUrl={repositoryUrl} /> : !archivedAt && (
         <section class="detail-section" aria-labelledby="file-graph-heading">
           <h2 id="file-graph-heading" tabindex="-1">{t.linkedFiles}</h2>

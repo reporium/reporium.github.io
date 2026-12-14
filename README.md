@@ -101,8 +101,9 @@ in the unfiltered catalog. The bilingual labels and matching rules live
 in `src/lib/taxonomy.ts`.
 
 The private app generates Korean and English repository introductions
-with local Ollama. Ranking and catalog cards show the available purpose,
-feature and architecture excerpts inline. Both languages are indexed for
+with local Ollama. Ranking and catalog cards lead with a brief statement
+of purpose, followed by available feature and architecture excerpts.
+Both languages are indexed for
 search. Select the repository name or click the card to open its detail in
 the current tab. The detail shows the project's purpose, features,
 architecture, and known limitations when a validated analysis is available.

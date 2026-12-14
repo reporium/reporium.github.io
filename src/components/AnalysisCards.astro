@@ -13,9 +13,9 @@ const { locale, repositories } = Astro.props;
 const t = messages[locale];
 const labels = { features: t.analysisFeatures, architecture: t.analysisArchitecture };
 const reports = repositories.flatMap((repository) => {
-  const overview = repository.analysis ?? repository.overview;
-  if (!overview) return [];
-  const summary = catalogSummary(repository, locale) ?? overview.summary[locale];
+  if (!repository.analysis && !repository.overview) return [];
+  const summary = catalogSummary(repository, locale);
+  if (!summary) return [];
   const reference = `${repository.owner}/${repository.name}`;
   return [{
     repository,
