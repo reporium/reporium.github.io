@@ -1788,6 +1788,28 @@ Prevent stale deployment jobs from replacing newer data.
 
 Retain the last successful website when deployment fails.
 
+#### Optional Google Analytics 4
+
+The main-branch GitHub Pages build uses the public measurement ID for
+`https://reporium.github.io/` from `src/layouts/Site.astro`. Analytics stays
+off in local builds and PR checks unless a build explicitly supplies a valid
+`PUBLIC_GA_MEASUREMENT_ID` for testing.
+[GA4 web stream setup](https://support.google.com/analytics/answer/9304153)
+
+Turn off Enhanced Measurement on this stream before deployment. The site
+sends one page view per document after the visitor opts in. It drops query
+strings and fragments from reported page and referrer URLs. Disabling
+Enhanced Measurement prevents the catalog's browser history and search
+queries from creating additional automatic events.
+[GA4 page views](https://developers.google.com/analytics/devguides/collection/ga4/views) ·
+[Enhanced Measurement](https://support.google.com/analytics/answer/9216061)
+
+Coordinate the reviewed public source revision with the private Pages staging
+and delivery services for changes to this setting. After Pages updates, use
+the footer's Analytics settings to verify the consent flow, then verify a
+page view in the GA4 Realtime report. A reviewed deployment with an empty
+production measurement ID disables collection site-wide.
+
 ### 20.4 GitHub Pages Limits
 
 | Resource | Limit or Target |

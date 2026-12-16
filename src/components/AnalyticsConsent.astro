@@ -1,0 +1,82 @@
+---
+import { localizedPath, messages, type Locale } from '../lib/i18n';
+
+interface Props {
+  locale: Locale;
+  measurementId: string;
+}
+const { locale, measurementId } = Astro.props;
+const t = messages[locale];
+---
+<div data-analytics-id={measurementId}>
+  <button
+    type="button"
+    class="footer-link settings"
+    aria-controls="analytics-preferences"
+    aria-expanded="false"
+    data-analytics-settings
+    hidden
+  >
+    {t.analyticsSettings}
+  </button>
+  <section id="analytics-preferences" class="preferences" aria-label={t.analyticsSettings} hidden>
+    <p>
+      {t.analyticsDescription}
+      <a href={localizedPath(locale, '/privacy/')}>{t.analyticsPrivacy}</a>
+    </p>
+    <div class="choices">
+      <button type="button" data-analytics-choice="denied">{t.analyticsDecline}</button>
+      <button type="button" data-analytics-choice="granted">{t.analyticsAllow}</button>
+    </div>
+  </section>
+</div>
+<script src="../scripts/analytics.ts"></script>
+
+<style>
+  .settings {
+    padding: 0;
+    font-size: inherit;
+    background: transparent;
+    border: 0;
+  }
+  .settings:hover {
+    text-decoration: underline;
+  }
+  .preferences {
+    position: fixed;
+    z-index: 11;
+    inset-inline-end: max(1rem, env(safe-area-inset-right));
+    inset-block-end: max(1rem, env(safe-area-inset-bottom));
+    display: grid;
+    gap: 0.8rem;
+    width: min(26rem, calc(100% - 2rem));
+    padding: 1rem;
+    background: var(--surface-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--panel-radius);
+    box-shadow: var(--shadow);
+  }
+  .preferences a {
+    color: var(--accent-strong);
+    text-underline-offset: 0.2em;
+  }
+  .choices {
+    display: flex;
+    gap: 0.6rem;
+  }
+  .choices button {
+    flex: 1;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.7rem;
+    color: var(--text);
+    background: var(--surface-subtle);
+    border: 1px solid var(--control-line);
+    border-radius: 0.5rem;
+  }
+  .choices button:hover {
+    background: var(--accent-subtle);
+  }
+  .choices button[aria-pressed='true'] {
+    border-color: var(--accent);
+  }
+</style>

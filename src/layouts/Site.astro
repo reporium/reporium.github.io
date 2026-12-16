@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import AnalyticsConsent from '../components/AnalyticsConsent.astro';
 import NewTabLink from '../components/NewTabLink.astro';
 import { localeName, localizedPath, messages, otherLocale, type Locale } from '../lib/i18n';
 
@@ -16,6 +17,11 @@ const alternate = otherLocale(locale);
 const canonical = new URL(localizedPath(locale, path), Astro.site);
 const isTrending = !noIndex && ['/', '/weekly/', '/monthly/'].includes(path);
 const isCatalog = path === '/repositories/';
+const pagesBuild = process.env.GITHUB_ACTIONS === 'true'
+  && process.env.GITHUB_REPOSITORY === 'reporium/reporium.github.io'
+  && process.env.GITHUB_REF === 'refs/heads/main'
+  && ['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME ?? '');
+const analyticsId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID ?? (pagesBuild ? 'G-DPWKFG02E6' : '')).trim();
 ---
 <!doctype html>
 <html lang={locale} data-theme="dark">
@@ -85,6 +91,12 @@ const isCatalog = path === '/repositories/';
           <a class="footer-link" href={localizedPath(locale, '/analysis/')}>{t.analysisDirectoryTitle}</a>
           <a class="footer-link" href={localizedPath(locale, '/archive/')}>{t.archiveNav}</a>
           <NewTabLink class="footer-link" href="https://github.com/reporium/reporium.github.io">GitHub <span aria-hidden="true">↗</span></NewTabLink>
+          {analyticsId && /^G-[A-Z0-9]{4,32}$/.test(analyticsId) && (
+            <>
+              <a class="footer-link" href={localizedPath(locale, '/privacy/')}>{t.analyticsPrivacy}</a>
+              <AnalyticsConsent locale={locale} measurementId={analyticsId} />
+            </>
+          )}
         </div>
       </footer>
     </div>

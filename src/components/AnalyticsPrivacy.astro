@@ -1,0 +1,70 @@
+---
+import Site from '../layouts/Site.astro';
+import type { Locale } from '../lib/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const copy = {
+  ko: {
+    title: '방문 통계와 개인정보',
+    description: '레포리움의 방문 통계 수집 방식과 설정 변경 방법을 알아보세요.',
+    collection: '어떤 정보가 수집되나요?',
+    collectionDetails: '허용을 선택하면 Google Analytics가 쿠키를 사용해 방문한 페이지와 이용 시간 같은 정보를 측정합니다. 레포리움은 이 통계를 이용해 자주 찾는 페이지를 파악하고 사이트를 개선합니다.',
+    pageAddress: '페이지 주소를 보낼 때 검색어나 필터가 들어갈 수 있는 쿼리 문자열과 페이지 내 위치를 나타내는 주소 끝부분을 제거합니다.',
+    preferences: '설정을 어떻게 바꾸나요?',
+    preferencesDetails: '선택은 이 브라우저에 저장됩니다. 방문 통계가 활성화된 경우 페이지 하단의 ‘방문 통계 설정’에서 언제든 선택을 바꿀 수 있습니다.',
+    google: 'Google의 데이터 사용 방식',
+  },
+  en: {
+    title: 'Website analytics and privacy',
+    description: 'Learn how reporium measures visits and how to change your analytics preferences.',
+    collection: 'What does analytics collect?',
+    collectionDetails: 'When you choose Allow, Google Analytics uses cookies to measure information such as which pages you visit and how long you spend on the site. reporium uses these statistics to understand which pages people use and improve the site.',
+    pageAddress: 'When reporting a page address, reporium strips the query string, which can contain search terms or filters, and the fragment, which identifies a location on the page.',
+    preferences: 'How can I change my preference?',
+    preferencesDetails: 'Your choice is saved in this browser. When site analytics are enabled, you can change your choice at any time through Analytics settings in the footer.',
+    google: 'How Google uses data',
+  },
+} satisfies Record<Locale, Record<string, string>>;
+const { locale } = Astro.props;
+const t = copy[locale];
+---
+<Site locale={locale} title={t.title} description={t.description} path="/privacy/">
+  <article class="container disclosure">
+    <h1>{t.title}</h1>
+    <section aria-labelledby="analytics-collection">
+      <h2 id="analytics-collection">{t.collection}</h2>
+      <p>{t.collectionDetails}</p>
+      <p>{t.pageAddress}</p>
+      <p><a href="https://policies.google.com/technologies/partner-sites" rel="noreferrer">{t.google}</a></p>
+    </section>
+    <section aria-labelledby="analytics-choice">
+      <h2 id="analytics-choice">{t.preferences}</h2>
+      <p>{t.preferencesDetails}</p>
+    </section>
+  </article>
+</Site>
+
+<style>
+  .disclosure {
+    display: grid;
+    gap: 2rem;
+    max-width: 46rem;
+    padding-block: clamp(2.75rem, 7vw, 5.5rem);
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+  }
+  section {
+    display: grid;
+    gap: 0.85rem;
+  }
+  h2 {
+    font-size: 1.25rem;
+  }
+  p {
+    color: var(--text-muted);
+  }
+</style>
