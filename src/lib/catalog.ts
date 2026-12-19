@@ -21,7 +21,8 @@ export type RepositoryOverview = { summary: LocalizedText; observedAt: string };
 const relationKinds = ["import", "reexport", "include", "module", "link", "config"] as const;
 export type FileRelationKind = (typeof relationKinds)[number];
 export type FileRelation = { source: string; target: string; kind: FileRelationKind; line: number };
-export type FileGraph = { sourceCommit: string; filesScanned: number; partial: boolean; edges: FileRelation[] };
+export type AgentSkill = { name: string; path: string; description: string };
+export type FileGraph = { sourceCommit: string; filesScanned: number; partial: boolean; edges: FileRelation[]; skills?: AgentSkill[] };
 
 export type Repository = {
   id: string;
@@ -105,6 +106,8 @@ const PUBLIC_DOTFILES = new Set([
   ".vscode/extensions.json", ".vscode/launch.json", ".vscode/settings.json", ".vscode/tasks.json",
 ]);
 const PUBLIC_WORKFLOW = /^\.github\/workflows\/([A-Za-z0-9_-][A-Za-z0-9_.-]*)\.ya?ml$/u;
+const PUBLIC_SKILL = /^(?:(?:\.(?:agents|claude|codex|cursor|github)\/skills\/)(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+|(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*)SKILL\.md$/u;
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const SENSITIVE_WORKFLOW = /(?:^|[_.-])(?:secrets?|credentials?|passwords?|tokens?|private[-_]?keys?|id_rsa|id_ed25519)(?:$|[_.-])/iu;
 const CREDENTIAL_IN_PATH = /\b(?:gh[pousr]_[a-z0-9]{36,}|github_pat_[a-z0-9_]{22,}|(?:AKIA|ASIA)[A-Z0-9]{16}|sk-(?:proj-)?[a-z0-9_-]{20,}|xox[baprs]-[a-z0-9-]{10,})\b/iu;
 const UNSAFE_TEXT = /(?![\t\n])[\p{Cc}\p{Bidi_Control}]/u;
@@ -251,7 +254,7 @@ function graphPath(value: unknown, path: string): string {
   const filename = plainText(value, path, 255);
   const segments = filename.split("/");
   const workflow = PUBLIC_WORKFLOW.exec(filename);
-  const allowedDotfile = PUBLIC_DOTFILES.has(filename) || (workflow && !SENSITIVE_WORKFLOW.test(workflow[1]));
+  const allowedDotfile = PUBLIC_DOTFILES.has(filename) || PUBLIC_SKILL.test(filename) || (workflow && !SENSITIVE_WORKFLOW.test(workflow[1]));
   if (CREDENTIAL_IN_PATH.test(filename) || segments.length > 8 || segments.some((part) =>
     !part || UNSAFE_EVIDENCE_SEGMENT.test(part) || (part.startsWith(".") && !allowedDotfile))) {
     return invalid(path, "a safe repository-relative source path");
@@ -260,7 +263,7 @@ function graphPath(value: unknown, path: string): string {
 }
 
 function parseFileGraph(value: unknown, path: string): FileGraph {
-  const fields = object(value, path, ["sourceCommit", "filesScanned", "partial", "edges"]);
+  const fields = object(value, path, ["sourceCommit", "filesScanned", "partial", "edges"], ["skills"]);
   const sourceCommit = identifier(fields.sourceCommit, `${path}.sourceCommit`, 40, COMMIT_SHA);
   const filesScanned = count(fields.filesScanned, `${path}.filesScanned`);
   if (filesScanned > 32) return invalid(`${path}.filesScanned`, "at most 32 scanned files");
@@ -284,7 +287,28 @@ function parseFileGraph(value: unknown, path: string): FileGraph {
     return { source, target, kind, line };
   });
   if (sources.size > filesScanned) return invalid(`${path}.filesScanned`, "a count covering all source files");
-  return { sourceCommit, filesScanned, partial: fields.partial, edges };
+  const graph: FileGraph = { sourceCommit, filesScanned, partial: fields.partial, edges };
+  if (Object.hasOwn(fields, "skills")) {
+    const paths = new Set<string>();
+    graph.skills = array(fields.skills, `${path}.skills`, 3).map((item, index) => {
+      const key = `${path}.skills[${index}]`;
+      const entry = object(item, key, ["path", "name", "description"]);
+      const name = identifier(entry.name, `${key}.name`, 64, SKILL_NAME);
+      const file = graphPath(entry.path, `${key}.path`);
+      const description = plainText(entry.description, `${key}.description`, 1000);
+      if (!PUBLIC_SKILL.test(file) || paths.has(file) || CREDENTIAL_IN_PATH.test(name)
+        || (file.includes("/") && file.split("/").at(-2) !== name)) {
+        return invalid(key, "a unique SKILL.md with a matching skill name");
+      }
+      if (!description.trim() || Array.from(description).length > 500 || CREDENTIAL_IN_PATH.test(description)
+        || /[<>\p{Cc}\p{Cf}\p{Cs}]|:\/\/|```|-----BEGIN [A-Z -]*PRIVATE KEY-----/u.test(description)) {
+        return invalid(`${key}.description`, "a safe plain-text skill description");
+      }
+      paths.add(file);
+      return { path: file, name, description };
+    });
+  }
+  return graph;
 }
 
 export function parseRepository(value: unknown, path = 'repository'): Repository {

@@ -142,6 +142,11 @@ reference links to its exact source line. Documentation links are labeled
 separately from imports. The diagram reports the number of scanned files
 and marks partial results.
 
+Repository details with verified `SKILL.md` metadata show an Agent skills
+section. Each entry shows the name and description from the author’s
+frontmatter and links to the exact source commit on GitHub. The section is
+available in both catalog languages and preserves the author’s original wording.
+
 Fork management runs in the separate private application. Reporting and
 automated GitHub Pages publication remain private application requirements.
 
