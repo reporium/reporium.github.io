@@ -146,8 +146,8 @@ Repository details with verified `SKILL.md` metadata show an Agent skills
 section. Each entry shows its purpose in the selected catalog language and
 links to the verified `SKILL.md` on GitHub. The original description stays
 available while a bilingual purpose is pending. Ranking and catalog cards
-preview one skill and link to the section. The AI category includes an Agent
-skills filter. A classified skill repository without verified descriptions
+show every verified skill in the published catalog and link to the section.
+The AI category includes an Agent skills filter. A classified skill repository without verified descriptions
 displays that state on its detail page.
 
 Fork management runs in the separate private application. Reporting and

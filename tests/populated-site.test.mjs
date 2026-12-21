@@ -36,6 +36,11 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
       skills: [{
         name: 'formatter', path: '.agents/skills/formatter/SKILL.md', description: 'Formats source before a review.',
         summary: { ko: '검토하기 전에 소스 파일을 정리합니다.', en: 'Formats source files for review.' },
+      }, {
+        name: 'indexer', path: '.agents/skills/indexer/SKILL.md', description: 'Builds an index of project documentation.',
+        summary: { ko: '프로젝트 문서를 검색할 수 있도록 색인을 만듭니다.', en: 'Indexes project documentation for search.' },
+      }, {
+        name: 'validator', path: '.agents/skills/validator/SKILL.md', description: 'Checks whether settings match the schema.',
       }],
     };
     const repository = {
@@ -126,6 +131,12 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.match(enIndex, /href="\/en\/repositories\/example\/~\.github\/#skills-heading"/);
     assert.match(koIndex, /class="skill-preview"[^>]*>검토하기 전에 소스 파일을 정리합니다\.<\/dd>/);
     assert.match(enIndex, /class="skill-preview"[^>]*>Formats source files for review\.<\/dd>/);
+    assert.match(koIndex, /class="skill-preview"[^>]*>프로젝트 문서를 검색할 수 있도록 색인을 만듭니다\.<\/dd>/);
+    assert.match(enIndex, /class="skill-preview"[^>]*>Indexes project documentation for search\.<\/dd>/);
+    for (const page of [koIndex, enIndex]) {
+      assert.match(page, /class="skill-preview"[^>]*>Checks whether settings match the schema\.<\/dd>/);
+      assert.equal((page.match(/class="skill-preview"/g) ?? []).length, fileGraph.skills.length);
+    }
     assert.match(koDetail, /<p class="analysis-lead">검증용 분석입니다\.<\/p>/);
     assert.match(koDetail, /<meta name="description" content="검증용 분석입니다\."/);
     assert.match(koDetail, /<p>정적 생성 구조입니다\.<\/p>/);
@@ -144,6 +155,8 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.doesNotMatch(enDetail, /Files used in this analysis|analysis-files-heading|source-tree/);
     for (const [detail, locale] of [[koDetail, 'ko'], [enDetail, 'en']]) {
       assert.match(detail, locale === 'ko' ? /검토하기 전에 소스 파일을 정리합니다\./ : /Formats source files for review\./);
+      assert.match(detail, locale === 'ko' ? /프로젝트 문서를 검색할 수 있도록 색인을 만듭니다\./ : /Indexes project documentation for search\./);
+      assert.ok(detail.includes(messages[locale].agentSkillOriginal));
       assert.ok(detail.includes(`href="https://github.com/example/.github/blob/${graphCommit}/.agents/skills/formatter/SKILL.md"`));
       assert.ok(detail.includes(`id="new-tab-description" hidden>${messages[locale].opensInNewTab}</span>`));
       const sourceLinks = [...detail.matchAll(/<a\b[^>]*href="https:\/\/github\.com\/example\/\.github(?:\/[^"]*)?"[^>]*>/g)];
