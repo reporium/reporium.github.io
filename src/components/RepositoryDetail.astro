@@ -34,7 +34,9 @@ const descriptionText = catalogSummary(repository, locale);
 const path = archiveRelease ? `/archive/releases/${archiveRelease}/repositories/${repository.id}/` : archiveHash ? archivePath('ko', repository.id, archiveHash) : repositoryPath('ko', owner, name);
 const repositoryUrl = githubUrl(repository);
 const skills = repository.fileGraph?.skills;
+const showAnalysis = Boolean(analysis || overview || description || !skills?.length);
 const categoryIds = new Set(classifyRepository(repository));
+const showSkills = Boolean(skills?.length || (!archivedAt && categoryIds.has('agent-skills')));
 const categories = topicGroups.filter((group) => categoryIds.has(group.id));
 const catalogPath = localizedPath(locale, '/repositories/');
 const returnPath = archiveRelease ? localizedPath(locale, `/archive/releases/${archiveRelease}/`)
@@ -111,14 +113,14 @@ const growth = ranking === null ? null : netStarGrowth(repository, windowHours, 
     </div>
 
     <nav class="detail-sections" aria-label={t.sectionNav}>
-      <a href="#analysis-heading">{t.analysis}</a>
-      {skills?.length ? <a href="#skills-heading">{t.agentSkills}</a> : null}
+      {showAnalysis && <a href="#analysis-heading">{t.analysis}</a>}
+      {showSkills && <a href="#skills-heading">{t.agentSkills}</a>}
       {(repository.fileGraph || !archivedAt) && <a href="#file-graph-heading">{t.linkedFiles}</a>}
       <a href="#history-heading">{t.history}</a>
     </nav>
     <div class="observation-panels">
-      <RepositoryAnalysis locale={locale} analysis={analysis} overview={overview} description={description} repositoryUrl={repositoryUrl} />
-      {skills?.length && repository.fileGraph ? <RepositorySkills locale={locale} skills={skills} sourceCommit={repository.fileGraph.sourceCommit} repositoryUrl={repositoryUrl} /> : null}
+      {showAnalysis && <RepositoryAnalysis locale={locale} analysis={analysis} overview={overview} description={description} repositoryUrl={repositoryUrl} />}
+      {showSkills && <RepositorySkills locale={locale} skills={skills} sourceCommit={repository.fileGraph?.sourceCommit} repositoryUrl={repositoryUrl} />}
       {repository.fileGraph ? <FileGraphDiagram graph={repository.fileGraph} analysis={analysis} locale={locale} repositoryUrl={repositoryUrl} /> : !archivedAt && (
         <section class="detail-section" aria-labelledby="file-graph-heading">
           <h2 id="file-graph-heading" tabindex="-1">{t.linkedFiles}</h2>

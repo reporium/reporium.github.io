@@ -59,9 +59,12 @@ test("accepts verified skill descriptions on either language's file map", () => 
   const skill = { name: "formatter", path: ".agents/skills/formatter/SKILL.md", description: "Formats source before review." };
   const fileGraph = { sourceCommit: "a".repeat(40), filesScanned: 1, partial: true, edges: [], skills: [skill] };
   assert.deepEqual(parseCatalog(catalog([repository({ fileGraph })])).repositories[0].fileGraph.skills, [skill]);
+  const curated = { ...skill, path: "skills/.curated/formatter/SKILL.md" };
+  assert.deepEqual(parseCatalog(catalog([repository({ fileGraph: { ...fileGraph, skills: [curated] } })])).repositories[0].fileGraph.skills, [curated]);
   for (const skills of [
     [skill, skill],
     [{ ...skill, path: ".env/skills/formatter/SKILL.md" }],
+    [{ ...skill, path: "skills/.env/formatter/SKILL.md" }],
     [{ ...skill, path: "skills/other/SKILL.md" }],
     [{ ...skill, description: "<script>content</script>" }],
   ]) {

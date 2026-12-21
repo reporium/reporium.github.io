@@ -5,16 +5,17 @@ import { messages, type Locale } from '../lib/i18n';
 
 interface Props {
   locale: Locale;
-  skills: AgentSkill[];
-  sourceCommit: string;
+  skills?: AgentSkill[];
+  sourceCommit?: string;
   repositoryUrl: string;
 }
 
-const { locale, skills, sourceCommit, repositoryUrl } = Astro.props;
+const { locale, skills = [], sourceCommit, repositoryUrl } = Astro.props;
 const t = messages[locale];
 ---
 <section class="detail-section" aria-labelledby="skills-heading">
   <h2 id="skills-heading" tabindex="-1">{t.agentSkills}</h2>
+  {skills.length && sourceCommit ? <>
   <p class="muted">{t.agentSkillsIntro}</p>
   <ul class="skills-list">
     {skills.map((skill) => (
@@ -27,6 +28,7 @@ const t = messages[locale];
       </li>
     ))}
   </ul>
+  </> : <p class="muted">{t.agentSkillsPending}</p>}
 </section>
 
 <style>

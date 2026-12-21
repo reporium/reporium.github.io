@@ -106,7 +106,9 @@ const PUBLIC_DOTFILES = new Set([
   ".vscode/extensions.json", ".vscode/launch.json", ".vscode/settings.json", ".vscode/tasks.json",
 ]);
 const PUBLIC_WORKFLOW = /^\.github\/workflows\/([A-Za-z0-9_-][A-Za-z0-9_.-]*)\.ya?ml$/u;
-const PUBLIC_SKILL = /^(?:(?:\.(?:agents|claude|codex|cursor|github)\/skills\/)(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+|(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*)SKILL\.md$/u;
+const SKILL_ROOTS = new Set([".agents", ".claude", ".codex", ".cursor", ".github"]);
+const SKILL_GROUPS = new Set([".curated", ".experimental", ".system"]);
+const SKILL_SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/u;
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const SENSITIVE_WORKFLOW = /(?:^|[_.-])(?:secrets?|credentials?|passwords?|tokens?|private[-_]?keys?|id_rsa|id_ed25519)(?:$|[_.-])/iu;
 const CREDENTIAL_IN_PATH = /\b(?:gh[pousr]_[a-z0-9]{36,}|github_pat_[a-z0-9_]{22,}|(?:AKIA|ASIA)[A-Z0-9]{16}|sk-(?:proj-)?[a-z0-9_-]{20,}|xox[baprs]-[a-z0-9-]{10,})\b/iu;
@@ -250,11 +252,24 @@ function managedForkId(value: unknown, path: string): string {
   return id;
 }
 
+function publicSkillPath(filename: string): boolean {
+  let parts = filename.split("/");
+  if (parts.at(-1) !== "SKILL.md") return false;
+  if (SKILL_ROOTS.has(parts[0])) {
+    if (parts.length < 4 || parts[1] !== "skills") return false;
+    parts = parts.slice(1);
+  }
+  if (parts.length >= 4 && parts[0] === "skills" && SKILL_GROUPS.has(parts[1])) {
+    parts = parts.slice(2);
+  }
+  return parts.every((part) => SKILL_SEGMENT.test(part));
+}
+
 function graphPath(value: unknown, path: string): string {
   const filename = plainText(value, path, 255);
   const segments = filename.split("/");
   const workflow = PUBLIC_WORKFLOW.exec(filename);
-  const allowedDotfile = PUBLIC_DOTFILES.has(filename) || PUBLIC_SKILL.test(filename) || (workflow && !SENSITIVE_WORKFLOW.test(workflow[1]));
+  const allowedDotfile = PUBLIC_DOTFILES.has(filename) || publicSkillPath(filename) || (workflow && !SENSITIVE_WORKFLOW.test(workflow[1]));
   if (CREDENTIAL_IN_PATH.test(filename) || segments.length > 8 || segments.some((part) =>
     !part || UNSAFE_EVIDENCE_SEGMENT.test(part) || (part.startsWith(".") && !allowedDotfile))) {
     return invalid(path, "a safe repository-relative source path");
@@ -296,7 +311,7 @@ function parseFileGraph(value: unknown, path: string): FileGraph {
       const name = identifier(entry.name, `${key}.name`, 64, SKILL_NAME);
       const file = graphPath(entry.path, `${key}.path`);
       const description = plainText(entry.description, `${key}.description`, 1000);
-      if (!PUBLIC_SKILL.test(file) || paths.has(file) || CREDENTIAL_IN_PATH.test(name)
+      if (!publicSkillPath(file) || paths.has(file) || CREDENTIAL_IN_PATH.test(name)
         || (file.includes("/") && file.split("/").at(-2) !== name)) {
         return invalid(key, "a unique SKILL.md with a matching skill name");
       }

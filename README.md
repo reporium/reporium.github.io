@@ -146,6 +146,9 @@ Repository details with verified `SKILL.md` metadata show an Agent skills
 section. Each entry shows the name and description from the author’s
 frontmatter and links to the exact source commit on GitHub. The section is
 available in both catalog languages and preserves the author’s original wording.
+Ranking and catalog cards preview the first verified description and link to
+the section. The AI category includes an Agent skills filter. A classified skill
+repository without verified descriptions displays that state on its detail page.
 
 Fork management runs in the separate private application. Reporting and
 automated GitHub Pages publication remain private application requirements.

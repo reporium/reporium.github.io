@@ -33,6 +33,9 @@ const rules = [
         "인공지능", "머신 러닝", "머신러닝", "딥러닝", "추론 엔진"],
       ["openai", "ai-tools", "local-ai", "generative-ai", "edge-ai"]),
     children: [
+      rule("agent-skills", "에이전트 스킬", "Agent skills", [
+        "agent skills", "agent skill", "codex skills", "claude skills", "에이전트 스킬",
+      ], ["agent-skills", "agent-skill", "claude-code-skill", "claude-code-skills", "codex-skills", "skill-library"]),
       rule("codex", "Codex", "Codex", ["Codex", "코덱스"]),
       rule("claude", "Claude", "Claude", ["Claude", "클로드"]),
       rule("llm", "LLM · 언어 모델", "LLMs", [
@@ -146,7 +149,7 @@ export const topicGroups: readonly TopicGroup[] = rules.map(({ id, label, childr
   id, label, children: children.map(({ id, label }) => ({ id, label })),
 }));
 
-type ClassificationInput = Pick<Repository, "name" | "topics" | "description" | "overview" | "analysis">;
+type ClassificationInput = Pick<Repository, "name" | "topics" | "description" | "overview" | "analysis" | "fileGraph">;
 
 export function classifyRepository(repository: ClassificationInput): string[] {
   const tags = repository.topics.map(normalize);
@@ -156,7 +159,8 @@ export function classifyRepository(repository: ClassificationInput): string[] {
     .filter((value): value is string => Boolean(value))
     .map((value) => normalize(value).replace(/\b(?:anti ai|ai free|no ai)\b/gu, ""))
     .join("\n");
-  const matches = (entry: Rule) => tags.some((tag) => entry.tags.has(tag)) || entry.terms.test(text);
+  const matches = (entry: Rule) => (entry.id === "agent-skills" && Boolean(repository.fileGraph?.skills?.length))
+    || tags.some((tag) => entry.tags.has(tag)) || entry.terms.test(text);
   const result: string[] = [];
   for (const group of rules) {
     const children = group.children.filter(matches);

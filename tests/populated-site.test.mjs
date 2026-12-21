@@ -77,6 +77,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
           ...repository,
           id: 'fixture-two',
           name: 'brief-overview',
+          topics: ['agent-skills'],
           stars: 2,
           history: [],
           analysis: null,
@@ -116,6 +117,10 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.match(koDetail, /id="skills-heading" tabindex="-1"[^>]*>에이전트 스킬<\/h2>/);
     assert.match(enDetail, /id="skills-heading" tabindex="-1"[^>]*>Agent skills<\/h2>/);
     assert.doesNotMatch(enMetadata, /skills-heading/);
+    assert.match(enBrief, /id="skills-heading"/);
+    assert.ok(koBrief.includes(messages.ko.agentSkillsPending));
+    assert.match(enIndex, /href="\/en\/repositories\/example\/~\.github\/#skills-heading"/);
+    assert.match(enIndex, /class="skill-preview"[^>]*>Formats source before a review\.<\/dd>/);
     assert.match(koDetail, /<p class="analysis-lead">검증용 분석입니다\.<\/p>/);
     assert.match(koDetail, /<meta name="description" content="검증용 분석입니다\."/);
     assert.match(koDetail, /<p>정적 생성 구조입니다\.<\/p>/);

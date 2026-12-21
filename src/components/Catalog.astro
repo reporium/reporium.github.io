@@ -270,6 +270,8 @@ function rankChange(current: number | undefined, baseline: number | null | undef
               const growthLabel = growth === null ? t.unavailable : number(growth, locale, true);
               const summary = catalogSummary(repository, locale);
               const highlights = catalogHighlights(analysis, locale, summary);
+              const skills = repository.fileGraph?.skills ?? [];
+              const firstSkill = skills[0];
               const entry = sourceEntries.get(id);
               const sourceRank = entry?.position;
               const periodChange = rankChange(sourceRank, entry?.previousPosition, calendarComparison);
@@ -294,6 +296,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                     analysis?.features?.en, analysis?.features?.ko,
                     analysis?.architecture?.en, analysis?.architecture?.ko,
                     ...catalogFileSearchPaths(repository.fileGraph), ...repositoryTopics, ...keywords,
+                    ...skills.flatMap(({ name, description }) => [name, description]),
                   ].filter(Boolean).join(' ')}
                   data-subjects={repositorySubjects.join(' ')}
                   data-language={language ?? ''}
@@ -316,14 +319,18 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                     <div class="repository-name-line">
                       <h2><RepositoryRouteLink class="repository-link" href={path}><span class="repository-owner">{owner}/</span>{name}</RepositoryRouteLink></h2>
                     </div>
-                    <p class="repository-description">{summary ?? t.descriptionUnavailable}</p>
+                    {(summary || !firstSkill) && <p class="repository-description">{summary ?? t.descriptionUnavailable}</p>}
                     <div class="repository-meta">
                       {subjectLabel && <span class="repository-subject">{subjectLabel[locale]}</span>}
                       {language && <span class="repo-language">{language}</span>}
                       {license && <span class="repo-license">{license}</span>}
                     </div>
-                    {highlights.length > 0 && (
+                    {(highlights.length > 0 || firstSkill) && (
                       <dl class="repository-highlights">
+                        {firstSkill && <div>
+                          <dt><a href={`${path}#skills-heading`}>{t.agentSkills} · <code>{firstSkill.name}</code></a></dt>
+                          <dd class="skill-preview" dir="auto">{firstSkill.description}</dd>
+                        </div>}
                         {highlights.map(({ field, text }) => (
                           <div>
                             <dt>{highlightLabels[field]}</dt>
