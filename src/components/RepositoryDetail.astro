@@ -65,9 +65,9 @@ const growth = ranking === null ? null : netStarGrowth(repository, windowHours, 
       <header class="detail-header">
         <div class="detail-identity">
           <h1><span class="detail-owner">{owner}/</span>{name}</h1>
-          <div class="detail-tags detail-license">
+          <div class="detail-tags">
             <span class="repo-language">{language ?? t.unknownLanguage}</span>
-            <LicenseTip license={license} locale={locale} repositoryUrl={repositoryUrl} review={repository.licenseReview} />
+            <LicenseTip id={repository.id} license={license} locale={locale} repositoryUrl={repositoryUrl} review={repository.licenseReview} />
           </div>
           {categories.length > 0 && (
             <nav class="detail-categories" aria-label={t.categories}>

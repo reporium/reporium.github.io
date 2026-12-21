@@ -75,7 +75,6 @@
 .detail-category { color: var(--accent-strong); font-weight: 650; }
 .detail-subcategory { color: var(--text-muted); }
 .observation-record .detail-tags { align-items: center; }
-.observation-record .detail-license { position: relative; }
 .observation-record .detail-topics .detail-tags { margin-top: .48rem; }
 
 .observation-record .detail-metrics {

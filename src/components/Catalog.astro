@@ -299,7 +299,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                     <div class="repository-meta">
                       {subjectLabel && <span class="repository-subject">{subjectLabel[locale]}</span>}
                       {language && <span class="repo-language">{language}</span>}
-                      <LicenseTip license={license} locale={locale} repositoryUrl={githubUrl(repository)} review={repository.licenseReview} inline />
+                      <LicenseTip id={id} license={license} locale={locale} repositoryUrl={githubUrl(repository)} review={repository.licenseReview} />
                     </div>
                     {(highlights.length > 0 || skills.length > 0) && (
                       <dl class="repository-highlights">

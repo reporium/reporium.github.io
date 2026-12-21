@@ -417,15 +417,17 @@ if (rankingSection) {
         const restore = focused instanceof HTMLElement && current.contains(focused);
         const scroll = { left: window.scrollX, top: window.scrollY, behavior: 'instant' } as const;
         keepSelectedOptions(current, replacement);
-        for (const open of current.querySelectorAll('details[data-license-tip][open]')) {
-          const id = open.closest<HTMLElement>('[data-repository]')?.dataset.repository;
-          if (id) replacement.querySelector(`[data-repository="${CSS.escape(id)}"] [data-license-tip]`)?.setAttribute('open', '');
-        }
+        const openLicense = typeof HTMLElement.prototype.showPopover === 'function'
+          ? current.querySelector<HTMLElement>('[data-license-panel]:popover-open') : null;
         listeners.abort();
         current.replaceWith(replacement);
         listeners = new AbortController();
         current = replacement;
         initializeCatalog(current, listeners.signal);
+        if (openLicense) {
+          const trigger = replacement.querySelector<HTMLButtonElement>(`[data-license-disclosure][popovertarget="${CSS.escape(openLicense.id)}"]`);
+          if (trigger && !trigger.closest('[hidden]')) trigger.click();
+        }
         if (restore) restoreFocus(current, focused);
         window.scrollTo(scroll);
 

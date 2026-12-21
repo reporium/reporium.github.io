@@ -80,7 +80,7 @@ const hasContent = orderedForks.length > 0 || archive.repositories.length > 0;
                     {summary && <p class="archive-fork-summary">{summary}</p>}
                     <div class="archive-fork-meta">
                       {repository.language && <span class="repo-language">{repository.language}</span>}
-                      <LicenseTip license={repository.license} locale={locale} repositoryUrl={githubUrl(repository)} review={repository.licenseReview} inline />
+                      <LicenseTip id={`fork-${fork.id}`} license={repository.license} locale={locale} repositoryUrl={githubUrl(repository)} review={repository.licenseReview} />
                     </div>
                   </div>}
                 </li>;
@@ -107,7 +107,7 @@ const hasContent = orderedForks.length > 0 || archive.repositories.length > 0;
                   <div class="archive-card-meta">
                     <time datetime={version.publishedAt}>{dateTime(version.publishedAt, locale)}</time>
                     {row.language && <span>{row.language}</span>}
-                    <LicenseTip license={row.license} locale={locale} repositoryUrl={githubUrl(row)} review={row.licenseReview} inline />
+                    <LicenseTip id={`saved-${row.id}`} license={row.license} locale={locale} repositoryUrl={githubUrl(row)} review={row.licenseReview} />
                   </div>
                   <details>
                     <summary>{t.versions} ({number(entry.versions.length, locale)})</summary>
