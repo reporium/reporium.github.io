@@ -1,7 +1,7 @@
 ---
 import { repositoryHistory, type Repository } from '../lib/catalog';
 import { dateTime, messages, number, type Locale } from '../lib/i18n';
-import { dailyHistory, historyDate, historyDays, historyLine, historySeries } from '../lib/repository-history';
+import { dailyHistory, historyDate, historyLine, historySeries } from '../lib/repository-history';
 
 interface Props {
   locale: Locale;
@@ -17,9 +17,10 @@ const dates = new Intl.DateTimeFormat(locale, { timeZone, month: 'short', day: '
 const rangeDates = new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'medium' });
 const firstDate = historyDate(history.start);
 const lastDate = historyDate(history.end);
-const range = `${rangeDates.format(firstDate)} – ${rangeDates.format(lastDate)}`;
-const ticks = [0, 7, 14, 21, historyDays - 1];
-const dateTicks = [0, 14, historyDays - 1];
+const span = history.end - history.start;
+const range = span === 0 ? rangeDates.format(firstDate) : rangeDates.formatRange(firstDate, lastDate);
+const ticks = [...new Set([0, 1, 2, 3, 4].map(step => Math.round(step * span / 4)))];
+const dateTicks = span < 4 ? [...new Set([0, span])] : [0, Math.round(span / 2), span];
 const right = 404;
 const top = 18;
 const bottom = 146;
@@ -29,7 +30,7 @@ const series = (['stars', 'forks'] as const).map((key) => {
   const flat = low === high;
   const axis = samples.length === 0 ? [] : flat ? [low] : [high, low];
   const left = Math.max(45, ...axis.map(value => number(value, locale).length * 10 + 10));
-  const x = (day: number) => left + day / (historyDays - 1) * (right - left);
+  const x = (day: number) => left + (span === 0 ? 0.5 : day / span) * (right - left);
   const y = (value: number) => flat ? (top + bottom) / 2 : bottom - (value - low) / (high - low) * (bottom - top);
   const points = samples.map(sample => ({ ...sample, x: x(sample.day), y: y(sample.value) }));
   return { key, title, samples, change, axis, left, x, y, points, line: historyLine(points) };
@@ -58,7 +59,7 @@ const series = (['stars', 'forks'] as const).map((key) => {
           </g>
           <g aria-hidden="true" class="history-chart-labels">
             {axis.map(value => <text x={left - 7} y={y(value) + 4} text-anchor="end">{number(value, locale)}</text>)}
-            {dateTicks.map(day => <text x={x(day)} y="169" text-anchor={day === 0 ? 'start' : day === historyDays - 1 ? 'end' : 'middle'}>{dates.format(historyDate(history.start + day))}</text>)}
+            {dateTicks.map(day => <text x={x(day)} y="169" text-anchor={span === 0 ? 'middle' : day === 0 ? 'start' : day === span ? 'end' : 'middle'}>{dates.format(historyDate(history.start + day))}</text>)}
           </g>
           {samples.length > 1 && <path class="history-chart-line" d={line} />}
           {points.map((point, index) => (
@@ -68,7 +69,7 @@ const series = (['stars', 'forks'] as const).map((key) => {
           ))}
         </svg>
         <figcaption class="history-coverage">
-          {t.historyDays.replace('{count}', number(samples.length, locale))}
+          {t.historyDays.replace('{count}', number(samples.length, locale)).replace('{days}', number(span + 1, locale))}
           {change === null && <span>{t.historyComparisonUnavailable}</span>}
         </figcaption>
       </figure>

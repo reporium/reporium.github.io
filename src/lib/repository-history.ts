@@ -13,13 +13,14 @@ export function historyDate(day: number): Date {
 }
 
 export function dailyHistory(observations: readonly RepositoryObservation[], asOf: string) {
-  const end = seoulDay(asOf);
-  const start = end - (historyDays - 1);
   const cutoff = Date.parse(asOf);
+  const latest = observations.findLast(({ at }) => Date.parse(at) <= cutoff);
+  const end = seoulDay(latest?.at ?? asOf);
+  const earliest = end - (historyDays - 1);
   const byDay = new Map<number, DailyObservation>();
   for (const { at, stars, forks } of observations) {
     const day = seoulDay(at);
-    if (day < start || Date.parse(at) > cutoff) continue;
+    if (day < earliest || Date.parse(at) > cutoff) continue;
     const last = byDay.get(day);
     byDay.set(day, {
       day,
@@ -27,7 +28,8 @@ export function dailyHistory(observations: readonly RepositoryObservation[], asO
       forks: forks === undefined ? last?.forks : { at, value: forks },
     });
   }
-  return { start, end, rows: [...byDay.values()] };
+  const rows = [...byDay.values()];
+  return { start: rows[0]?.day ?? end, end, rows };
 }
 
 export function historySeries(history: ReturnType<typeof dailyHistory>, key: 'stars' | 'forks') {

@@ -125,6 +125,9 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.match(enDetail, /id="analysis-heading" tabindex="-1">Repository overview<\/h2>/);
     assert.match(koDetail, /id="skills-heading" tabindex="-1"[^>]*>에이전트 스킬<\/h2>/);
     assert.match(enDetail, /id="skills-heading" tabindex="-1"[^>]*>Agent skills<\/h2>/);
+    assert.match(koDetail, /<details class="license-tip"[^>]*>[\s\S]*?상업적 사용[\s\S]*?조건을 지키면 가능/);
+    assert.match(enDetail, /<details class="license-tip"[^>]*>[\s\S]*?Commercial use[\s\S]*?Permitted under the terms/);
+    assert.match(enDetail, /href="https:\/\/spdx\.org\/licenses\/MIT\.html"/);
     assert.doesNotMatch(enMetadata, /skills-heading/);
     assert.match(enBrief, /id="skills-heading"/);
     assert.ok(koBrief.includes(messages.ko.agentSkillsPending));
@@ -221,6 +224,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.doesNotMatch(enMetadata, /id="analysis-files-heading"/);
     for (const [detail, locale] of [[koDetail, 'ko'], [enDetail, 'en']]) {
       assert.ok(detail.includes(messages[locale].history));
+      assert.ok(detail.includes(messages[locale].historyDays.replace('{count}', '2').replace('{days}', '2')));
       assert.match(detail, /data-metric="stars"/);
       assert.match(detail, /data-metric="forks"/);
       assert.match(detail, /<svg[^>]+class="history-chart"/);

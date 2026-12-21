@@ -120,11 +120,17 @@ a fork at `/repositories/?forked=1`. The `/analysis/` and
 Their repository links jump directly to the introduction in the current
 tab. Search stays in place on return and when switching languages.
 
-Separate star and fork charts share the latest 30 calendar days in
-Asia/Seoul ending on the published snapshot date. Each point uses the
-last available observation of its metric that day. Days without an
-observation stay empty. The daily table exposes recorded counts, and
+Separate star and fork charts cover the repository's recorded observations
+within its latest 30 calendar days in Asia/Seoul. The range begins with the
+first recorded day in that window and ends with its latest recorded day.
+Each point uses the last available observation of its metric that day.
+Gaps between observed dates stay empty. The daily table exposes recorded counts, and
 the change labels compare the first and last recorded days in the window.
+
+The license badge opens a bilingual guide to commercial use and key
+conditions for recognized SPDX identifiers. It links to the license text
+and the upstream repository. Unrecognized identifiers and missing license
+metadata prompt readers to check the repository’s terms.
 
 Each verified catalog build includes the latest exported file graph on
 both language versions of the repository detail, even when a written

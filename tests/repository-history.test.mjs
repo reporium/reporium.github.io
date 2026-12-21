@@ -34,3 +34,17 @@ test('leaves unobserved days disconnected and distinguishes flat values from ins
   assert.equal(historySeries(window, 'stars').change, 0);
   assert.equal(historySeries(window, 'forks').change, null);
 });
+
+test('starts and ends at real observation dates for a newly tracked or stale repository', () => {
+  const observations = [
+    { at: '2026-12-02T15:00:00Z', stars: 9, forks: 1 },
+    { at: '2026-12-05T00:00:00Z', stars: 15, forks: 3 },
+  ];
+  const range = dailyHistory(observations, '2026-12-21T00:00:00Z');
+  assert.equal(historyDate(range.start).toISOString().slice(0, 10), '2026-12-03');
+  assert.equal(historyDate(range.end).toISOString().slice(0, 10), '2026-12-05');
+  assert.deepEqual(historySeries(range, 'stars').points.map(point => point.day), [0, 2]);
+  const single = dailyHistory(observations, '2026-12-03T00:00:00Z');
+  assert.equal(single.start, single.end);
+  assert.equal(historySeries(single, 'stars').change, null);
+});

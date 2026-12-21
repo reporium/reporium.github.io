@@ -1,0 +1,54 @@
+---
+import NewTabLink from './NewTabLink.astro';
+import { messages, type Locale } from '../lib/i18n';
+import { licenseGuide, licenseMessages } from '../lib/license-guide';
+
+interface Props {
+  license: string | null;
+  locale: Locale;
+  repositoryUrl: string;
+}
+
+const { license, locale, repositoryUrl } = Astro.props;
+const labels = licenseMessages[locale];
+const info = licenseGuide(license, locale);
+---
+<details class="license-tip">
+  <summary class="badge">
+    {license ?? messages[locale].unknownLicense}
+    <span class="license-info" aria-hidden="true">?</span>
+    <span class="visually-hidden">· {labels.guide}</span>
+  </summary>
+  <div class="license-terms">
+    <dl>
+      <div>
+        <dt>{labels.commercial}</dt>
+        <dd>{info.commercial}</dd>
+      </div>
+    </dl>
+    <p>{info.conditions}</p>
+    <div class="license-sources">
+      {info.source && <a href={info.source}>{labels.source}</a>}
+      <NewTabLink href={repositoryUrl}>{labels.repository}</NewTabLink>
+    </div>
+  </div>
+</details>
+
+<style>
+  .license-tip summary { display: inline-flex; align-items: center; gap: .38rem; cursor: pointer; list-style: none; }
+  .license-tip summary::-webkit-details-marker { display: none; }
+  .license-info {
+    display: inline-grid; place-items: center; inline-size: 1.1rem; block-size: 1.1rem;
+    border: 1px solid currentColor; border-radius: 50%; font: 700 .7rem/1 var(--mono);
+  }
+  .license-terms {
+    position: absolute; z-index: 4; inset-block-start: calc(100% + .45rem); inset-inline-start: 0;
+    inline-size: min(22rem, 100%); padding: .75rem .9rem; border: 1px solid var(--line);
+    border-radius: .6rem; background: var(--surface); box-shadow: 0 .6rem 1.5rem rgb(0 0 0 / 20%);
+    color: var(--text-muted); font-size: .86rem; line-height: 1.55;
+  }
+  .license-terms dt { color: var(--text); font-weight: 700; }
+  .license-terms dd { margin: 0; }
+  .license-terms p { margin: .55rem 0; }
+  .license-sources { display: flex; flex-wrap: wrap; gap: .25rem .85rem; }
+</style>

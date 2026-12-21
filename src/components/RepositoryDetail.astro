@@ -6,6 +6,7 @@ import RepositorySkills from './RepositorySkills.astro';
 import FileGraphDiagram from './FileGraphDiagram.astro';
 import RepositoryHistory from './RepositoryHistory.astro';
 import RepositoryLinks from './RepositoryLinks.astro';
+import LicenseTip from './LicenseTip.astro';
 import { githubUrl, netStarGrowth, type Repository, type Ranking } from '../lib/catalog';
 import { dateTime, localizedPath, messages, number, repositoryPath, windowLabel, type Locale } from '../lib/i18n';
 import { catalog } from '../lib/publication';
@@ -64,9 +65,9 @@ const growth = ranking === null ? null : netStarGrowth(repository, windowHours, 
       <header class="detail-header">
         <div class="detail-identity">
           <h1><span class="detail-owner">{owner}/</span>{name}</h1>
-          <div class="detail-tags">
+          <div class="detail-tags detail-license">
             <span class="repo-language">{language ?? t.unknownLanguage}</span>
-            <span class="badge">{license ?? t.unknownLicense}</span>
+            <LicenseTip license={license} locale={locale} repositoryUrl={repositoryUrl} />
           </div>
           {categories.length > 0 && (
             <nav class="detail-categories" aria-label={t.categories}>
