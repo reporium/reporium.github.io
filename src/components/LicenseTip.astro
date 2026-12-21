@@ -2,19 +2,26 @@
 import NewTabLink from './NewTabLink.astro';
 import { messages, type Locale } from '../lib/i18n';
 import { licenseGuide, licenseMessages } from '../lib/license-guide';
+import type { LicenseReview } from '../lib/catalog';
 
 interface Props {
   license: string | null;
   locale: Locale;
   repositoryUrl: string;
+  review?: LicenseReview;
+  inline?: boolean;
 }
 
-const { license, locale, repositoryUrl } = Astro.props;
+const { license, locale, repositoryUrl, review, inline = false } = Astro.props;
 const labels = licenseMessages[locale];
 const info = licenseGuide(license, locale);
+const source = review && `${repositoryUrl}/blob/${review.sourceCommit}/${encodeURIComponent(review.path)}`;
+const commercial = !review ? info.commercial
+  : review.commercial === 'conditions' ? labels.permitted
+    : review.commercial === 'restricted' ? labels.restricted : labels.unknown;
 ---
-<details class="license-tip">
-  <summary class="badge">
+<details class:list={['license-tip', { 'license-inline': inline }]} data-license-tip>
+  <summary class="badge" data-license-disclosure="true">
     {license ?? messages[locale].unknownLicense}
     <span class="license-info" aria-hidden="true">?</span>
     <span class="visually-hidden">· {labels.guide}</span>
@@ -23,13 +30,30 @@ const info = licenseGuide(license, locale);
     <dl>
       <div>
         <dt>{labels.commercial}</dt>
-        <dd>{info.commercial}</dd>
+        <dd>{commercial}</dd>
       </div>
     </dl>
-    <p>{info.conditions}</p>
+    {review && source ? (
+      <>
+        <p class="license-basis">{labels.reviewed}</p>
+        <ul class="license-clauses">
+          {review.clauses.map(clause => (
+            <li>
+              {clause.text[locale]}
+              <NewTabLink href={`${source}#L${clause.start}${clause.end > clause.start ? `-L${clause.end}` : ''}`}>
+                {labels.clauseLines.replace('{lines}', clause.start === clause.end ? String(clause.start) : `${clause.start}–${clause.end}`)}
+              </NewTabLink>
+            </li>
+          ))}
+        </ul>
+      </>
+    ) : (
+      <p>{info.source && <strong>{labels.standard} · </strong>}{info.conditions}</p>
+    )}
     <div class="license-sources">
-      {info.source && <a href={info.source}>{labels.source}</a>}
-      <NewTabLink href={repositoryUrl}>{labels.repository}</NewTabLink>
+      {source ? <NewTabLink href={source}>{labels.source}</NewTabLink>
+        : <>{info.source && <a data-standard-license href={info.source}>{labels.source}</a>}
+          <NewTabLink href={repositoryUrl}>{labels.repository}</NewTabLink></>}
     </div>
   </div>
 </details>
@@ -50,5 +74,12 @@ const info = licenseGuide(license, locale);
   .license-terms dt { color: var(--text); font-weight: 700; }
   .license-terms dd { margin: 0; }
   .license-terms p { margin: .55rem 0; }
+  .license-terms .license-basis { margin-block-end: .25rem; font-size: .74rem; }
+  .license-clauses { display: grid; gap: .38rem; margin: 0 0 .6rem; padding-inline-start: 1rem; }
+  .license-clauses a { display: inline-block; font-size: .74rem; }
   .license-sources { display: flex; flex-wrap: wrap; gap: .25rem .85rem; }
+  .license-inline[open] { flex-basis: 100%; }
+  .license-inline .license-terms {
+    position: static; margin-block-start: .35rem; inline-size: min(100%, 36rem); box-shadow: none;
+  }
 </style>

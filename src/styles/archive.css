@@ -278,12 +278,12 @@
   font-size: .78rem;
 }
 .archive-card-meta time { font-variant-numeric: tabular-nums; }
-.archive-card-meta span {
+.archive-card-meta > span {
   padding-inline-start: .7rem;
   border-inline-start: 1px solid var(--line);
 }
 
-.archive-card details { padding-block-start: .45rem; border-top: 1px solid var(--line); font-size: .82rem; }
+.archive-card details:not(.license-tip) { padding-block-start: .45rem; border-top: 1px solid var(--line); font-size: .82rem; }
 .archive-card summary {
   width: fit-content;
   min-height: 2.3rem;

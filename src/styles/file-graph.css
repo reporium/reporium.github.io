@@ -46,6 +46,16 @@
 .file-network { margin: 0; padding: .65rem .75rem .5rem; border-bottom: 1px solid var(--line); }
 .network-toolbar, .network-modes, .network-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .network-toolbar { justify-content: space-between; margin-block-end: .55rem; }
+.network-file-context {
+  padding: .48rem .65rem;
+  margin-block-end: .55rem;
+  border-inline-start: 2px solid var(--accent);
+  border-radius: .3rem;
+  background: var(--surface);
+  color: var(--text);
+}
+.network-file-context code { font-size: .78rem; }
+.network-file-context p { margin: .15rem 0 0; color: var(--text-muted); font-size: .81rem; }
 .network-toolbar button {
   min-block-size: 2.5rem;
   padding: .2rem .55rem;
@@ -120,6 +130,9 @@
 .graph-selection h3 { margin: .25rem 0 .65rem; font-size: 1rem; line-height: 1.4; }
 .graph-selection h3:focus { outline-offset: .22rem; }
 .graph-file-role, .graph-folder-stats { margin: .4rem 0 .7rem; color: var(--text-muted); font-size: .83rem; line-height: 1.5; }
+.graph-role-basis { display: block; color: var(--accent-strong); font-size: .7rem; }
+.graph-file-role p { margin: .18rem 0 0; }
+.graph-neighbor-role { margin: .14rem 0 .35rem; color: var(--text-muted); font-size: .74rem; line-height: 1.52; }
 .graph-open-source { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.1rem; font-size: .79rem; }
 .graph-folder-members { margin-top: .5rem; border-top: 1px solid var(--line); color: var(--text-muted); font-size: .76rem; }
 .graph-folder-members summary { padding-block: .4rem; cursor: pointer; }

@@ -1,11 +1,9 @@
 export const repositoriesPerPage = 20;
-export const comparisonLimit = 3;
 export const catalogHistoryKey = 'reporiumCatalogView';
 
 interface CatalogViewState {
   visibleLimit: number;
   filtersExpanded: boolean;
-  compared: string[];
 }
 
 const filterParameters = [
@@ -23,21 +21,17 @@ export function catalogDestination(href: string, source: URLSearchParams): URL {
 }
 
 export function restoreCatalogView(
-  historyState: unknown, repositoryCount: number, comparable: ReadonlySet<string>,
+  historyState: unknown, repositoryCount: number,
 ): CatalogViewState {
   const saved = typeof historyState === 'object' && historyState !== null && catalogHistoryKey in historyState
     ? historyState[catalogHistoryKey]
     : undefined;
   const view = typeof saved === 'object' && saved !== null ? saved as Partial<CatalogViewState> : {};
   const maximum = Math.max(repositoriesPerPage, Math.ceil(repositoryCount / repositoriesPerPage) * repositoriesPerPage);
-  const compared = Array.isArray(view.compared)
-    ? [...new Set(view.compared.filter((id) => typeof id === 'string' && comparable.has(id)))]
-    : [];
   return {
     visibleLimit: Number.isInteger(view.visibleLimit)
       ? Math.min(maximum, Math.max(repositoriesPerPage, view.visibleLimit ?? repositoriesPerPage))
       : repositoriesPerPage,
     filtersExpanded: view.filtersExpanded === true,
-    compared: compared.slice(0, comparisonLimit),
   };
 }

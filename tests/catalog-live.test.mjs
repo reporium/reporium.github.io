@@ -5,7 +5,7 @@ import { fetchRankingUpdate, watchRanking } from '../src/lib/catalog-live.ts';
 const previous = 'a'.repeat(64);
 const latest = 'b'.repeat(64);
 const other = 'c'.repeat(64);
-const ranking = { period: 'weekly', revision: previous, url: new URL('https://example.test/en/weekly/?q=token#compare-heading') };
+const ranking = { period: 'weekly', revision: previous, url: new URL('https://example.test/en/weekly/?q=token#catalog-list') };
 const html = '<section data-catalog data-view="weekly">Updated ranking</section>';
 const marker = (weekly) => Response.json({ schemaVersion: 1, observations: {
   daily: other, weekly, monthly: other,

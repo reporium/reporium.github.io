@@ -1,6 +1,6 @@
 ---
 import type { FileGraph, FileRelation, FileRelationKind, RepositoryAnalysis } from '../lib/catalog';
-import { graphFileRoles } from '../lib/file-graph-analysis';
+import { graphFileKind, graphFileRoles } from '../lib/file-graph-analysis';
 import { folderRelationships } from '../lib/file-graph-layout';
 import type { FileNetwork } from '../lib/file-network';
 import { fileGraphMessages } from '../lib/file-graph-messages';
@@ -71,6 +71,17 @@ const folderUrl = (path: string) => `${repositoryUrl}/tree/${graph.sourceCommit}
 const lineUrl = (reference: FileRelation) => fileUrl(reference.source) + '#L' + reference.line;
 const countLabel = (label: string, count: number) => label.replace('{count}', number(count, locale));
 const fragment = (item: Item) => `#graph-file-${item.id}`;
+const rangeNotes = new Map(files.map(file => [
+  file.id,
+  {
+    evidence: file.role ? copy.sourceRole : copy.observedRole,
+    role: file.role ?? [
+      copy[graphFileKind(file.path)],
+      ...(file.incoming.length ? [countLabel(copy.roleIncomingCount, file.incoming.length)] : []),
+      ...(file.outgoing.length ? [countLabel(copy.roleOutgoingCount, file.outgoing.length)] : []),
+    ].join(' · '),
+  },
+]));
 const network: FileNetwork = {
   folders: foldersModel.folders.map(folder => ({ id: folder.id, label: folder.path || copy.rootFolder })),
   files: foldersModel.folders.flatMap(folder => folder.files.map(path => ({
@@ -131,6 +142,10 @@ const network: FileNetwork = {
           </div>
           <button type="button" class="network-fit" data-network-fit>{copy.fitNetwork}</button>
         </div>
+        <div class="network-file-context" data-network-file-context hidden>
+          <code data-network-file-path></code>
+          <p data-network-file-role dir="auto"></p>
+        </div>
         <div class="network-viewport" data-network-viewport aria-hidden="true"></div>
         <figcaption class="network-legend">
           <span data-network-direction="incoming" data-file={copy.incoming} data-folder={copy.foldersIncoming}>{copy.incoming}</span>
@@ -147,7 +162,10 @@ const network: FileNetwork = {
               <div class="graph-selection">
                 <span>{item.scope === 'folder' ? copy.folder : copy.selected}</span>
                 <h3 id={`graph-title-${item.id}`} tabindex="-1"><code>{name(item)}</code></h3>
-                {item.role && <p class="graph-file-role">{item.role}</p>}
+                {item.scope === 'file' && <div class="graph-file-role">
+                  <span class="graph-role-basis">{rangeNotes.get(item.id)?.evidence}</span>
+                  <p data-graph-role dir="auto">{rangeNotes.get(item.id)?.role}</p>
+                </div>}
                 {item.members && <p class="graph-folder-stats">
                   {countLabel(copy.filesInFolder, item.members.length)} · {countLabel(copy.folderInternal, item.internal!)}
                 </p>}
@@ -168,6 +186,7 @@ const network: FileNetwork = {
                   {item[direction].map(({ item: neighbor, references }) => (
                     <li data-neighbor>
                       <a class="graph-neighbor" href={fragment(neighbor)} data-inspect={neighbor.id}><code>{name(neighbor)}</code></a>
+                      {item.scope === 'file' && <p class="graph-neighbor-role" dir="auto">{rangeNotes.get(neighbor.id)?.role}</p>}
                       <div class="reference-types">
                         {item.scope === 'folder' ? [...Map.groupBy(references, (reference) => reference.kind)].map(([kind, matching]) => (
                           <span data-kind={kind} data-reference-count={matching.length}>{labels[kind]} · {number(matching.length, locale)}</span>

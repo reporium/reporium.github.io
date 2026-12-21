@@ -14,6 +14,7 @@ function enableFileExplorer(board: HTMLElement) {
   let matches: HTMLElement[] = [];
   let active = -1;
   let updateNetwork: ((id: string, kind: string) => void) | undefined;
+  const context = board.querySelector<HTMLElement>('[data-network-file-context]')!;
 
   function syncNetwork() {
     updateNetwork?.(selected, filter?.value ?? '');
@@ -53,6 +54,13 @@ function enableFileExplorer(board: HTMLElement) {
       }
     }
     filterReferences(next);
+    const role = next.querySelector<HTMLElement>('[data-graph-role]');
+    context.hidden = !role;
+    if (role) {
+      context.querySelector<HTMLElement>('[data-network-file-path]')!.textContent =
+        next.querySelector('h3')?.textContent?.trim() ?? '';
+      context.querySelector<HTMLElement>('[data-network-file-role]')!.textContent = role.textContent;
+    }
     for (const label of board.querySelectorAll<HTMLElement>('[data-network-direction]')) {
       label.textContent = next.dataset.panelScope === 'folder' ? label.dataset.folder! : label.dataset.file!;
     }

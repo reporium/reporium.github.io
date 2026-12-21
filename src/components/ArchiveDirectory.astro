@@ -1,6 +1,7 @@
 ---
 import Site from '../layouts/Site.astro';
 import NewTabLink from './NewTabLink.astro';
+import LicenseTip from './LicenseTip.astro';
 import { archive, archivePath } from '../lib/archive';
 import { archiveMessages } from '../lib/archive-messages';
 import { githubUrl, type ManagedForkRecord } from '../lib/catalog';
@@ -65,9 +66,8 @@ const hasContent = orderedForks.length > 0 || archive.repositories.length > 0;
                 const recordLabel = current ? t.current : t.open;
                 const qualifiedName = `reporium/${fork.name}`;
                 const summary = repository && catalogSummary(repository, locale);
-                const labels = [repository?.language, repository?.license].filter(Boolean);
                 const keywords = repository ? [catalogSummary(repository, 'ko'), catalogSummary(repository, 'en')] : [];
-                return <li data-archive-row data-search={normalizeSearch([qualifiedName, source, ...labels, ...keywords].filter(Boolean).join(' '))}>
+                return <li data-archive-row data-search={normalizeSearch([qualifiedName, source, repository?.language, repository?.license, ...keywords].filter(Boolean).join(' '))}>
                   <span class="archive-fork-mark" aria-hidden="true"></span>
                   <div class="archive-fork-name">
                     <NewTabLink class="archive-fork-link" href={githubUrl({ owner: 'reporium', name: fork.name })}>
@@ -76,9 +76,12 @@ const hasContent = orderedForks.length > 0 || archive.repositories.length > 0;
                     {source && <p>{source}</p>}
                   </div>
                   {record && <a class="archive-fork-record" href={record} aria-label={`${recordLabel} · ${qualifiedName}`}>{recordLabel}</a>}
-                  {(summary || labels.length > 0) && <div class="archive-fork-preview">
+                  {repository && <div class="archive-fork-preview">
                     {summary && <p class="archive-fork-summary">{summary}</p>}
-                    {labels.length > 0 && <ul class="archive-fork-meta">{labels.map((label) => <li>{label}</li>)}</ul>}
+                    <div class="archive-fork-meta">
+                      {repository.language && <span class="repo-language">{repository.language}</span>}
+                      <LicenseTip license={repository.license} locale={locale} repositoryUrl={githubUrl(repository)} review={repository.licenseReview} inline />
+                    </div>
                   </div>}
                 </li>;
               })}
@@ -104,7 +107,7 @@ const hasContent = orderedForks.length > 0 || archive.repositories.length > 0;
                   <div class="archive-card-meta">
                     <time datetime={version.publishedAt}>{dateTime(version.publishedAt, locale)}</time>
                     {row.language && <span>{row.language}</span>}
-                    {row.license && <span>{row.license}</span>}
+                    <LicenseTip license={row.license} locale={locale} repositoryUrl={githubUrl(row)} review={row.licenseReview} inline />
                   </div>
                   <details>
                     <summary>{t.versions} ({number(entry.versions.length, locale)})</summary>

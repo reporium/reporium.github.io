@@ -140,7 +140,7 @@ test('published versions preserve old descriptions and source graphs when the cu
       assert.match(directory, /class="archive-fork-summary">/);
       const forkList = directory.slice(directory.indexOf('class="archive-fork-list"'), directory.indexOf('id="saved-repositories"'));
       assert.match(forkList, locale === 'en/' ? /old published description/ : /처음 공개된 소개/);
-      assert.match(forkList, /class="archive-fork-meta"><li>TypeScript<\/li><li>MIT<\/li>/);
+      assert.match(forkList, /class="archive-fork-meta"><span class="repo-language">TypeScript<\/span><details class="license-tip license-inline"[^>]*><summary[^>]*>MIT/);
       assert.doesNotMatch(directory, /previous-fork-name/);
       if (locale === 'en/') {
         assert.match(directory, />1 repository<\/p>/);

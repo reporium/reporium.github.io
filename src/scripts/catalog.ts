@@ -1,5 +1,5 @@
 import { normalizeSearch, searchTerms } from '../lib/search';
-import { catalogDestination, catalogHistoryKey, comparisonLimit, repositoriesPerPage, restoreCatalogView } from '../lib/catalog-navigation';
+import { catalogDestination, catalogHistoryKey, repositoriesPerPage, restoreCatalogView } from '../lib/catalog-navigation';
 import { isRankingPeriod, isRankingRevision, watchRanking } from '../lib/catalog-live';
 import { varyOrbitScene } from '../lib/orbit-appearance';
 
@@ -11,10 +11,6 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
   const suffix = root.querySelector<HTMLElement>('[data-result-suffix]');
   const noResults = root.querySelector<HTMLElement>('[data-no-results]');
   const reset = root.querySelector<HTMLButtonElement>('[data-reset]');
-  const comparison = root.querySelector<HTMLElement>('[data-comparison]');
-  const rows = root.querySelector<HTMLTableSectionElement>('[data-comparison-rows]');
-  const clear = root.querySelector<HTMLButtonElement>('[data-clear-comparison]');
-  const jumpToComparison = root.querySelector<HTMLButtonElement>('[data-jump-to-comparison]');
   const destinations = document.querySelectorAll<HTMLAnchorElement>(
     '[data-language-switch], [data-trending-period], [data-catalog-destination]',
   );
@@ -27,7 +23,7 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
     list.addEventListener('click', (event) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target;
-      if (!(target instanceof Element) || target.closest('a, button, input, select, textarea, label, summary')) return;
+      if (!(target instanceof Element) || target.closest('a, button, input, select, textarea, label, summary, .license-tip')) return;
       const card = target.closest('[data-repository]');
       const selection = window.getSelection();
       if (!card || (selection && !selection.isCollapsed
@@ -46,7 +42,7 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
 
   // Empty period snapshots still have working links to the other periods and language.
   updateDestinations(new URLSearchParams(location.search));
-  if (form && list && result && suffix && noResults && reset && comparison && rows && clear && loadMore && sort) {
+  if (form && list && result && suffix && noResults && reset && loadMore && sort) {
     const query = form.querySelector<HTMLInputElement>('[name=q]');
     const language = form.querySelector<HTMLSelectElement>('[name=language]');
     const license = form.querySelector<HTMLSelectElement>('[name=license]');
@@ -98,12 +94,8 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
         stars: node.dataset.stars === undefined ? -Infinity : Number(node.dataset.stars),
         observed: node.dataset.observed === undefined ? -Infinity : Date.parse(node.dataset.observed),
         rank: Number(node.dataset.rank),
-        button: node.querySelector<HTMLButtonElement>('[data-compare]'),
-        template: node.querySelector<HTMLTemplateElement>('template'),
       }));
       const formatter = new Intl.NumberFormat(document.documentElement.lang);
-      const comparable = new Set(cards.filter(({ button, template }) => button && template).map(({ id }) => id));
-      const selected = new Set<(typeof cards)[number]>();
       let visibleLimit = repositoriesPerPage;
       let savedSearch: string | undefined;
 
@@ -195,7 +187,6 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
           [catalogHistoryKey]: {
             visibleLimit,
             filtersExpanded: !filterFields.hidden,
-            compared: Array.from(selected, ({ id }) => id),
           },
         };
         const changed = url.href !== location.href;
@@ -250,47 +241,11 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
         return changed;
       };
 
-      const updateComparison = () => {
-        comparison.hidden = selected.size === 0;
-        if (jumpToComparison) jumpToComparison.hidden = comparison.hidden;
-        for (const card of cards) {
-          if (!card.button) continue;
-          const active = selected.has(card);
-          card.button.setAttribute('aria-pressed', String(active));
-          card.button.disabled = !active && selected.size >= comparisonLimit;
-        }
-        rows.replaceChildren();
-        for (const { template } of selected) {
-          if (template) rows.append(template.content.cloneNode(true));
-        }
-      };
-
       forked.disabled = false;
       for (const field of Object.values(fields)) field.disabled = false;
       toggleFilters.addEventListener('click', () => {
         setFiltersExpanded(filterFields.hasAttribute('hidden'));
         saveView(new URL(location.href));
-      });
-      jumpToComparison?.addEventListener('click', () => {
-        document.getElementById(jumpToComparison.getAttribute('aria-controls') ?? '')?.focus();
-      });
-      for (const card of cards) {
-        if (!card.button || !comparable.has(card.id)) continue;
-        card.button.hidden = false;
-        card.button.addEventListener('click', () => {
-          if (selected.has(card)) selected.delete(card);
-          else if (selected.size < comparisonLimit) selected.add(card);
-          updateComparison();
-          saveView(new URL(location.href));
-        });
-      }
-      clear.addEventListener('click', () => {
-        const firstSelection = selected.values().next().value;
-        selected.clear();
-        updateComparison();
-        saveView(new URL(location.href));
-        if (firstSelection && !firstSelection.node.hidden) firstSelection.button?.focus();
-        else query.focus();
       });
       let editingQuery = false;
       const refresh = (push = false) => {
@@ -348,15 +303,9 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
           return;
         }
         readFilters(url.searchParams);
-        const view = restoreCatalogView(history.state, cards.length, comparable);
+        const view = restoreCatalogView(history.state, cards.length);
         visibleLimit = view.visibleLimit;
         setFiltersExpanded(view.filtersExpanded);
-        selected.clear();
-        for (const id of view.compared) {
-          const card = cards.find((entry) => entry.id === id);
-          if (card) selected.add(card);
-        }
-        updateComparison();
         updateResults();
         syncUrl(false);
       };
@@ -368,8 +317,8 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
 }
 
 const stableFocusAttributes = [
-  'id', 'name', 'data-remove-filter', 'data-compare', 'data-load-more',
-  'data-reset', 'data-clear-comparison', 'data-jump-to-comparison', 'aria-controls',
+  'id', 'name', 'data-remove-filter', 'data-license-disclosure', 'data-load-more',
+  'data-reset', 'aria-controls',
 ];
 
 function restoreFocus(replacement: HTMLElement, focused: HTMLElement): void {
@@ -424,8 +373,11 @@ function safeRankingContent(root: ParentNode): boolean {
       if (name.startsWith('on')) return false;
       if (['href', 'src', 'xlink:href'].includes(name)) {
         const url = new URL(value, location.origin);
+        const standardLicense = name === 'href' && element.hasAttribute('data-standard-license')
+          && url.origin === 'https://spdx.org' && !url.search && !url.hash
+          && /^\/licenses\/[A-Za-z0-9][A-Za-z0-9.+-]*\.html$/u.test(url.pathname);
         if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password
-          || (url.origin !== location.origin && (name !== 'href' || url.origin !== 'https://github.com'))) return false;
+          || (url.origin !== location.origin && !standardLicense && (name !== 'href' || url.origin !== 'https://github.com'))) return false;
       }
     }
     if (element instanceof HTMLTemplateElement && !safeRankingContent(element.content)) return false;
@@ -465,6 +417,10 @@ if (rankingSection) {
         const restore = focused instanceof HTMLElement && current.contains(focused);
         const scroll = { left: window.scrollX, top: window.scrollY, behavior: 'instant' } as const;
         keepSelectedOptions(current, replacement);
+        for (const open of current.querySelectorAll('details[data-license-tip][open]')) {
+          const id = open.closest<HTMLElement>('[data-repository]')?.dataset.repository;
+          if (id) replacement.querySelector(`[data-repository="${CSS.escape(id)}"] [data-license-tip]`)?.setAttribute('open', '');
+        }
         listeners.abort();
         current.replaceWith(replacement);
         listeners = new AbortController();

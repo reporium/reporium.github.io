@@ -5,7 +5,8 @@ import RepositoryLinks from './RepositoryLinks.astro';
 import OrbitScene from './OrbitScene.astro';
 import RepositoryRouteLink from './RepositoryRouteLink.astro';
 import '../styles/sky-masthead.css';
-import { compareByGrowth, netStarGrowth, trendingPeriods, type Repository, type TrendingPeriod } from '../lib/catalog';
+import { compareByGrowth, githubUrl, netStarGrowth, trendingPeriods, type Repository, type TrendingPeriod } from '../lib/catalog';
+import LicenseTip from './LicenseTip.astro';
 import { dateTime, localizedPath, messages, number, windowLabel, type Locale } from '../lib/i18n';
 import { catalog } from '../lib/publication';
 import { observationVersions } from '../lib/observation-versions';
@@ -36,7 +37,7 @@ const repositoriesById = new Map(repositories.map((repository) => [repository.id
 const sourceEntries = new Map(snapshot?.entries.map((entry) => [entry.id, entry]));
 const periodStarsLabel = { daily: t.starsDaily, weekly: t.starsWeekly, monthly: t.starsMonthly };
 const highlightLabels = { features: t.analysisFeatures, architecture: t.analysisArchitecture };
-type RankingRow = Repository | (Pick<Repository, 'id' | 'owner' | 'name' | 'description' | 'language' | 'license' | 'topics' | 'analysis' | 'overview' | 'managedFork' | 'fileGraph'> & {
+type RankingRow = Repository | (Pick<Repository, 'id' | 'owner' | 'name' | 'description' | 'language' | 'license' | 'licenseReview' | 'topics' | 'analysis' | 'overview' | 'managedFork' | 'fileGraph'> & {
   stars: null;
   forks: null;
   observedAt: null;
@@ -238,30 +239,6 @@ function rankChange(current: number | undefined, baseline: number | null | undef
             ))}
           </div>
 
-          <section class="comparison-panel" aria-labelledby="compare-heading" data-comparison hidden>
-            <div class="section-heading">
-              <h2 id="compare-heading" tabindex="-1">{t.compareHeading}</h2>
-              <button type="button" class="button" data-clear-comparison>{t.clearComparison}</button>
-            </div>
-            <p class="muted">{t.compareLimit}</p>
-            <div class="table-scroll" tabindex="0" role="region" aria-labelledby="compare-heading">
-              <table aria-labelledby="compare-heading">
-                <thead>
-                  <tr>
-                    <th scope="col">{t.repository}</th>
-                    <th scope="col">{t.language}</th>
-                    <th scope="col">{t.license}</th>
-                    <th scope="col">{t.stars}</th>
-                    <th scope="col">{t.forks}</th>
-                    {hasGrowth && <th scope="col">{t.growth}</th>}
-                    <th scope="col">{t.observed}</th>
-                  </tr>
-                </thead>
-                <tbody data-comparison-rows></tbody>
-              </table>
-            </div>
-          </section>
-
           <div id="catalog-list" class="catalog-list" data-catalog-list data-sort={defaultSort} data-has-growth={hasGrowth || undefined}>
             {listed.map((repository, index) => {
               const { id, owner, name, description, language, license, stars, forks, observedAt, analysis, overview, topics: repositoryTopics } = repository;
@@ -322,7 +299,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                     <div class="repository-meta">
                       {subjectLabel && <span class="repository-subject">{subjectLabel[locale]}</span>}
                       {language && <span class="repo-language">{language}</span>}
-                      {license && <span class="repo-license">{license}</span>}
+                      <LicenseTip license={license} locale={locale} repositoryUrl={githubUrl(repository)} review={repository.licenseReview} inline />
                     </div>
                     {(highlights.length > 0 || skills.length > 0) && (
                       <dl class="repository-highlights">
@@ -358,19 +335,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                         )}
                       </dl>
                     </div>
-                    {stars !== null && <button type="button" class="button compare-repository" data-compare aria-pressed="false" aria-label={`${t.compare} ${owner}/${name}`} hidden>{t.compare}</button>}
                   </div>}
-                  {stars !== null && forks !== null && observedAt !== null && <template>
-                    <tr>
-                      <th scope="row"><RepositoryRouteLink href={path}>{owner}/{name}</RepositoryRouteLink></th>
-                      <td>{language ?? t.unknownLanguage}</td>
-                      <td>{license ?? t.unknownLicense}</td>
-                      <td>{number(stars, locale)}</td>
-                      <td>{number(forks, locale)}</td>
-                      {hasGrowth && <td>{growthLabel}</td>}
-                      <td><time datetime={observedAt}>{dateTime(observedAt, locale)}</time></td>
-                    </tr>
-                  </template>}
                 </article>
               );
             })}
@@ -383,9 +348,6 @@ function rankChange(current: number | undefined, baseline: number | null | undef
             <p class="empty-description">{t.noResultsDescription}</p>
             {isTrending && <a href={localizedPath(locale, paths.all)} data-catalog-destination>{t.searchAllRepositories}</a>}
           </div>
-          <button type="button" class="button comparison-jump" aria-controls="compare-heading" data-jump-to-comparison hidden>
-            {t.compareHeading}<span aria-hidden="true">↑</span>
-          </button>
         </div>
       </div>
     ) : (
@@ -570,23 +532,6 @@ function rankChange(current: number | undefined, baseline: number | null | undef
   }
   .results-title .result-count { margin: 0; font-size: 0.82rem; font-weight: 550; }
 
-  html:has(.comparison-jump:not([hidden])) {
-    --comparison-clearance: calc(4.35rem + env(safe-area-inset-bottom, 0px));
-    scroll-padding-block-end: var(--comparison-clearance);
-  }
-
-  .catalog-results:has(.comparison-jump:not([hidden])) { padding-block-end: var(--comparison-clearance); }
-
-  .comparison-jump {
-    position: fixed;
-    z-index: 2;
-    inset-inline-end: calc(0.75rem + env(safe-area-inset-right, 0px));
-    inset-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-    min-height: 2.75rem;
-    border-color: var(--accent);
-    box-shadow: 0 0.35rem 1.1rem color-mix(in srgb, var(--page) 55%, transparent);
-  }
-
   .sky-catalog .catalog-list {
     gap: 0.72rem;
     padding: 0;
@@ -631,11 +576,6 @@ function rankChange(current: number | undefined, baseline: number | null | undef
     border-color: var(--control-line);
     background: var(--surface-subtle);
   }
-  .sky-catalog .catalog-list .repository-row:has([data-compare][aria-pressed="true"]) {
-    border-color: var(--accent);
-    background: var(--accent-subtle);
-  }
-
   .trending-rank { grid-area: rank; display: grid; align-self: start; gap: 0.28rem; }
   .sky-catalog .catalog-list .trending-position {
     align-self: start;
@@ -770,22 +710,6 @@ function rankChange(current: number | undefined, baseline: number | null | undef
   .sky-catalog .catalog-list .repository-row-stats dd { font-size: 1rem; line-height: 1.38; }
   .sky-catalog .catalog-list .period-stars dd { color: var(--growth-up); }
 
-  .sky-catalog .catalog-list .compare-repository {
-    min-height: 2.35rem;
-    justify-self: end;
-    padding-inline: 0.64rem;
-    border-color: var(--line);
-    border-radius: 0.44rem;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 0.77rem;
-  }
-  .sky-catalog .catalog-list .compare-repository:hover,
-  .sky-catalog .catalog-list .compare-repository[aria-pressed="true"] {
-    border-color: var(--accent);
-    background: var(--accent-subtle);
-    color: var(--accent-strong);
-  }
   [data-no-results] [data-catalog-destination] { display: inline-block; margin-block-start: 0.6rem; }
 
   @media (max-width: 54rem) {
@@ -849,6 +773,5 @@ function rankChange(current: number | undefined, baseline: number | null | undef
 
   @media (forced-colors: active) {
     .subject-option input:checked + span { border: 2px solid Highlight; }
-    .sky-catalog .catalog-list .repository-row:has([data-compare][aria-pressed="true"]) { border-color: Highlight; }
   }
 </style>

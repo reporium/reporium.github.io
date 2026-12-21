@@ -672,15 +672,6 @@ a:hover {
   display: none;
 }
 
-.comparison-panel {
-  min-width: 0;
-  padding: clamp(1rem, 2vw, 1.35rem);
-  border: 1px solid var(--line);
-  border-radius: 0.72rem;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
 .repository-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(14rem, 17.5rem) 5.35rem;
@@ -845,10 +836,6 @@ a:hover {
 
 .repository-meta .repo-language::before {
   background: var(--accent);
-}
-
-.repository-meta .repo-license {
-  overflow-wrap: anywhere;
 }
 
 .repository-stats {
@@ -1034,16 +1021,6 @@ a:hover {
   max-width: 31rem;
   color: var(--text-muted);
   font-size: 0.93rem;
-}
-
-.comparison-panel {
-  display: grid;
-  gap: 1rem;
-  margin-block: 1rem;
-}
-
-.comparison-panel .section-heading {
-  margin-bottom: 0;
 }
 
 .table-scroll {

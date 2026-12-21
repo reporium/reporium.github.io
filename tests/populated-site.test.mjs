@@ -42,6 +42,9 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
       }, {
         name: 'validator', path: '.agents/skills/validator/SKILL.md', description: 'Checks whether settings match the schema.',
       }],
+      fileRoles: [{
+        path: 'src/parse.ts', role: { ko: '입력의 구문을 읽어 토큰으로 분리합니다.', en: 'Splits structured input into tokens.' },
+      }],
     };
     const repository = {
       id: 'fixture-one',
@@ -80,7 +83,13 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
       generatedAt: '2026-12-09T00:30:00Z',
       ranking: { formulaVersion: 1, windowHours: 24, baselineToleranceHours: 2, eligible: 3, observed: 1 },
       repositories: [
-        { ...repository, fileGraph },
+        {
+          ...repository, fileGraph,
+          licenseReview: {
+            sourceCommit: graphCommit, path: 'LICENSE', commercial: 'conditions',
+            clauses: [{ start: 8, end: 10, text: { ko: '복제본에 저작권 고지를 포함해야 합니다.', en: 'Include the copyright notice in redistributed copies.' } }],
+          },
+        },
         {
           ...repository,
           id: 'fixture-two',
@@ -89,7 +98,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
           stars: 2,
           history: [],
           analysis: null,
-          fileGraph: { ...fileGraph, filesScanned: 0, edges: [], skills: [] },
+          fileGraph: { ...fileGraph, filesScanned: 0, edges: [], skills: [], fileRoles: [] },
           overview: {
             summary: { ko: '이 저장소는 간단한 저장소 소개입니다.', en: 'This repository is <strong>Short overview</strong>' },
             observedAt: '2026-12-09T00:00:00Z',
@@ -127,7 +136,12 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.match(enDetail, /id="skills-heading" tabindex="-1"[^>]*>Agent skills<\/h2>/);
     assert.match(koDetail, /<details class="license-tip"[^>]*>[\s\S]*?상업적 사용[\s\S]*?조건을 지키면 가능/);
     assert.match(enDetail, /<details class="license-tip"[^>]*>[\s\S]*?Commercial use[\s\S]*?Permitted under the terms/);
-    assert.match(enDetail, /href="https:\/\/spdx\.org\/licenses\/MIT\.html"/);
+    assert.ok(enDetail.includes(`href="https://github.com/example/.github/blob/${graphCommit}/LICENSE#L8-L10"`));
+    assert.match(enDetail, /class="graph-neighbor-role"[^>]*>Splits structured input into tokens\.<\/p>/);
+    assert.match(koDetail, /class="graph-neighbor-role"[^>]*>입력의 구문을 읽어 토큰으로 분리합니다\.<\/p>/);
+    assert.match(enIndex, /data-license-tip[^>]*>[\s\S]*?Include the copyright notice in redistributed copies\./);
+    assert.match(koIndex, /data-license-tip[^>]*>[\s\S]*?복제본에 저작권 고지를 포함해야 합니다\./);
+    assert.doesNotMatch(enIndex + koIndex, /data-compare=|data-comparison(?:[ >]|="")/);
     assert.doesNotMatch(enMetadata, /skills-heading/);
     assert.match(enBrief, /id="skills-heading"/);
     assert.ok(koBrief.includes(messages.ko.agentSkillsPending));
@@ -293,7 +307,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
       ...payload,
       ranking: { ...payload.ranking, observed: 0 },
       repositories: [
-        { ...repository, history: [], fileGraph: { ...fileGraph, partial: false, edges: [] },
+        { ...repository, history: [], fileGraph: { ...fileGraph, partial: false, edges: [], fileRoles: [] },
           analysis: { ...repository.analysis, fileRoles: undefined } },
         { ...payload.repositories[1], fileGraph: { ...completedGraph, edges: [] } },
         { ...payload.repositories[2], fileGraph: completedGraph },

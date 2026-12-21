@@ -176,8 +176,7 @@ test('period pages publish the upstream order and bilingual repository introduct
     for (const html of [daily, weekly, monthly, all]) {
       assert.doesNotMatch(html, /href="[^"]*#analysis-heading"|class="row-introduction"|소개 보기|Read overview/);
       assert.match(html, /<input name="q" type="search" enterkeyhint="search"/);
-      assert.match(html, /<h2 id="compare-heading" tabindex="-1">/);
-      assert.match(html, /<button\b[^>]*aria-controls="compare-heading" data-jump-to-comparison hidden>/);
+      assert.doesNotMatch(html, /compare-heading|data-jump-to-comparison|data-compare=/);
       assert.match(html, /type="radio" name="category" value="ai"/);
       assert.match(html, /type="radio" name="subcategory" value="red-team"/);
       assert.match(html, /data-parent-category="security" hidden/);

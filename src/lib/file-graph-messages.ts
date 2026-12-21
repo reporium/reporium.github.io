@@ -10,6 +10,10 @@ export const fileGraphMessages = {
     folderInternal: '폴더 내부 참조 {count}건', relationshipFilter: '연결 유형', allKinds: '모든 유형',
     networkScope: '지도에 표시할 연결', nearSelection: '선택 주변', allConnections: '전체 연결',
     fitNetwork: '화면 맞춤', notices: '그래프 라이선스',
+    sourceRole: '소스에서 확인한 역할', observedRole: '경로·참조 기준',
+    configuration: '설정·의존성 파일', documentation: '문서 파일', test: '테스트 경로', source: '저장소 파일',
+    roleIncomingCount: '이 파일을 참조하는 파일 {count}개',
+    roleOutgoingCount: '이 파일이 참조하는 파일 {count}개',
   },
   en: {
     selected: 'Selected file', outgoing: 'Referenced by this file', incoming: 'Files referencing this file',
@@ -22,5 +26,9 @@ export const fileGraphMessages = {
     folderInternal: '{count} references within this folder', relationshipFilter: 'Relationship type', allKinds: 'All types',
     networkScope: 'Connections shown on the map', nearSelection: 'Around selection', allConnections: 'All connections',
     fitNetwork: 'Fit to view', notices: 'Graph licenses',
+    sourceRole: 'Role from source', observedRole: 'From path and references',
+    configuration: 'Configuration or dependency file', documentation: 'Documentation', test: 'Test path', source: 'Repository file',
+    roleIncomingCount: '{count} files reference this file',
+    roleOutgoingCount: 'References {count} files',
   },
 } as const;

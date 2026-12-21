@@ -92,7 +92,7 @@ to the matching subjects in the catalog. Selected filters appear above
 the results and can be removed individually. The URL preserves the
 shareable search, filters, and sort order. Switching languages keeps
 the applicable filters. Browser history also restores the expanded list
-and comparison selections when returning to the page.
+when returning to the page.
 
 Astro derives these classifications at build time from the exported
 repository metadata and project descriptions. A repository may belong
@@ -127,10 +127,12 @@ Each point uses the last available observation of its metric that day.
 Gaps between observed dates stay empty. The daily table exposes recorded counts, and
 the change labels compare the first and last recorded days in the window.
 
-The license badge opens a bilingual guide to commercial use and key
-conditions for recognized SPDX identifiers. It links to the license text
-and the upstream repository. Unrecognized identifiers and missing license
-metadata prompt readers to check the repository’s terms.
+The license badge opens in place on ranking, catalog, archive and detail
+pages. Local Ollama summarizes key conditions from the repository's
+commit-pinned root license in both languages. Each condition links to its
+supporting lines. Commercial-use labels use recognized, agreeing license
+identifiers. A standard license guide is available while a repository
+summary is pending, and uncertain terms link to the upstream repository.
 
 Each verified catalog build includes the latest exported file graph on
 both language versions of the repository detail, even when a written
@@ -145,8 +147,10 @@ selection and amber arrows point to the files it references. On narrow
 screens the layout reads from top to bottom. The keyboard-accessible
 lists show the same incoming and outgoing paths, with links to the
 exact source lines. Filter both views by relationship type.
-File roles
-appear when the analysis and diagram use the same commit. Each observed
+The selected file's role appears beside the map and the incoming and
+outgoing cards also describe their files. Local file-role summaries use
+code from the same commit as the graph. When a role has no source summary,
+the inspector shows the path type and verified reference counts. Each
 reference links to its exact source line. Documentation links are labeled
 separately from imports. The diagram reports the number of scanned files
 and marks partial results. The map links to the bundled dependencies'

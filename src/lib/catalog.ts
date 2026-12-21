@@ -22,7 +22,15 @@ const relationKinds = ["import", "reexport", "include", "module", "link", "confi
 export type FileRelationKind = (typeof relationKinds)[number];
 export type FileRelation = { source: string; target: string; kind: FileRelationKind; line: number };
 export type AgentSkill = { name: string; path: string; description: string; summary?: LocalizedText };
-export type FileGraph = { sourceCommit: string; filesScanned: number; partial: boolean; edges: FileRelation[]; skills?: AgentSkill[] };
+export type FileRole = { path: string; role: LocalizedText };
+export type FileGraph = { sourceCommit: string; filesScanned: number; partial: boolean; edges: FileRelation[]; skills?: AgentSkill[]; fileRoles?: FileRole[] };
+const commercialScopes = ["conditions", "restricted", "review"] as const;
+export type LicenseReview = {
+  sourceCommit: string;
+  path: string;
+  commercial: (typeof commercialScopes)[number];
+  clauses: { start: number; end: number; text: LocalizedText }[];
+};
 
 export type Repository = {
   id: string;
@@ -39,6 +47,7 @@ export type Repository = {
   analysis: RepositoryAnalysis | null;
   overview?: RepositoryOverview;
   fileGraph?: FileGraph;
+  licenseReview?: LicenseReview;
   managedFork?: ManagedFork;
 };
 
@@ -278,7 +287,7 @@ function graphPath(value: unknown, path: string): string {
 }
 
 function parseFileGraph(value: unknown, path: string): FileGraph {
-  const fields = object(value, path, ["sourceCommit", "filesScanned", "partial", "edges"], ["skills"]);
+  const fields = object(value, path, ["sourceCommit", "filesScanned", "partial", "edges"], ["skills", "fileRoles"]);
   const sourceCommit = identifier(fields.sourceCommit, `${path}.sourceCommit`, 40, COMMIT_SHA);
   const filesScanned = count(fields.filesScanned, `${path}.filesScanned`);
   if (filesScanned > 32) return invalid(`${path}.filesScanned`, "at most 32 scanned files");
@@ -303,6 +312,16 @@ function parseFileGraph(value: unknown, path: string): FileGraph {
   });
   if (sources.size > filesScanned) return invalid(`${path}.filesScanned`, "a count covering all source files");
   const graph: FileGraph = { sourceCommit, filesScanned, partial: fields.partial, edges };
+  if (Object.hasOwn(fields, "fileRoles")) {
+    const endpoints = new Set(edges.flatMap(edge => [edge.source, edge.target]));
+    graph.fileRoles = array(fields.fileRoles, `${path}.fileRoles`, 64).map((item, index) => {
+      const key = `${path}.fileRoles[${index}]`;
+      const role = object(item, key, ["path", "role"]);
+      const file = graphPath(role.path, `${key}.path`);
+      if (!endpoints.delete(file)) return invalid(key, "a unique graph endpoint");
+      return { path: file, role: localizedText(role.role, `${key}.role`, 300) };
+    });
+  }
   if (Object.hasOwn(fields, "skills")) {
     const paths = new Set<string>();
     graph.skills = array(fields.skills, `${path}.skills`, 3).map((item, index) => {
@@ -334,7 +353,7 @@ export function parseRepository(value: unknown, path = 'repository'): Repository
   const fields = object(value, path, [
     "id", "owner", "name", "description", "language", "license", "topics",
     "stars", "forks", "observedAt", "history", "analysis",
-  ], ["overview", "managedFork", "fileGraph"]);
+  ], ["overview", "managedFork", "fileGraph", "licenseReview"]);
   const name = repositoryIdentifier(fields.name, `${path}.name`);
   const observedAt = timestamp(fields.observedAt, `${path}.observedAt`);
   const stars = count(fields.stars, `${path}.stars`);
@@ -393,6 +412,32 @@ export function parseRepository(value: unknown, path = 'repository'): Repository
     };
   }
   if (Object.hasOwn(fields, "fileGraph")) repository.fileGraph = parseFileGraph(fields.fileGraph, `${path}.fileGraph`);
+  if (Object.hasOwn(fields, "licenseReview")) {
+    const key = `${path}.licenseReview`;
+    const review = object(fields.licenseReview, key, ["sourceCommit", "path", "commercial", "clauses"]);
+    const sourceCommit = identifier(review.sourceCommit, `${key}.sourceCommit`, 40, COMMIT_SHA);
+    if (sourceCommit !== repository.fileGraph?.sourceCommit) return invalid(key, "license evidence at the graph commit");
+    const licensePath = graphPath(review.path, `${key}.path`);
+    if (!/^(?:LICENSE|LICENCE|COPYING)(?:[-_.][A-Za-z0-9][A-Za-z0-9._-]{0,50})?$/iu.test(licensePath)) {
+      return invalid(`${key}.path`, "a root license document");
+    }
+    const commercial = commercialScopes.find(scope => scope === review.commercial);
+    if (!commercial) return invalid(`${key}.commercial`, "a supported commercial-use status");
+    const lines = new Set<number>();
+    const clauses = array(review.clauses, `${key}.clauses`, 3).map((value, index) => {
+      const clauseKey = `${key}.clauses[${index}]`;
+      const clause = object(value, clauseKey, ["start", "end", "text"]);
+      const start = count(clause.start, `${clauseKey}.start`);
+      const end = count(clause.end, `${clauseKey}.end`);
+      if (start < 1 || end < start || end > 50_000 || lines.has(start)) {
+        return invalid(clauseKey, "a unique license line range");
+      }
+      lines.add(start);
+      return { start, end, text: localizedText(clause.text, `${clauseKey}.text`, 300) };
+    });
+    if (!clauses.length) return invalid(`${key}.clauses`, "at least one confirmed clause");
+    repository.licenseReview = { sourceCommit, path: licensePath, commercial, clauses };
+  }
   if (Object.hasOwn(fields, "managedFork")) {
     const forkPath = `${path}.managedFork`;
     const fork = object(fields.managedFork, forkPath, ["id", "name"]);
