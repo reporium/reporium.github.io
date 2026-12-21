@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
+import { parse } from 'parse5';
 
 const exec = promisify(execFile);
 const project = import.meta.dirname + '/..';
@@ -108,6 +109,20 @@ test('period pages publish the upstream order and bilingual repository introduct
     const periodLabels = prefix ? ['Today', 'Weekly', 'Monthly'] : ['오늘', '주간', '월간'];
     for (const [i, html] of [daily, weekly, monthly].entries()) {
       const heading = `${prefix ? 'GitHub Trending' : '인기 저장소'} · ${periodLabels[i]}`;
+      const elements = [parse(html)];
+      let catalog;
+      while (elements.length && !catalog) {
+        const node = elements.pop();
+        if (node.attrs?.some(({ name }) => name === 'data-catalog')) catalog = node;
+        else elements.push(...(node.childNodes ?? []));
+      }
+      assert.ok(catalog);
+      const liveContent = [catalog];
+      while (liveContent.length) {
+        const node = liveContent.pop();
+        assert.notEqual(node.tagName, 'script', 'live ranking markup must be free of scripts');
+        liveContent.push(...(node.childNodes ?? []), ...(node.content?.childNodes ?? []));
+      }
       assert.equal(html.match(/<h1\b[^>]*>/g)?.length, 1);
       assert.ok(html.includes(`id="catalog-heading">${prefix ? 'GitHub Trending' : '인기 저장소'}</h1>`));
       assert.ok(html.includes(`<title>${heading} · reporium</title>`));
