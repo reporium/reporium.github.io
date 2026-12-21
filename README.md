@@ -137,16 +137,20 @@ both language versions of the repository detail, even when a written
 analysis is still pending. The file connections filter lists projects
 with confirmed references. If a scan found no internal references or
 no suitable files, the detail page shows that outcome.
-The diagram centers on one file or folder. Items on the incoming side
-reference that selection, and the outgoing side lists its targets.
-Selecting either side moves the focus to that item. On narrow screens
-the same flow reads from top to bottom. Opening a folder shows its
-connected files. Search by path or filter by relationship type. The full
-list of observed references can be expanded below the diagram. File roles
+The interactive map groups files into folders with Cytoscape.js and
+computes a directed ELK layout in a browser worker. The initial view
+shows the selected file's immediate references. Select a node, search
+by path, or switch to the full map. Green arrows point toward the
+selection and amber arrows point to the files it references. On narrow
+screens the layout reads from top to bottom. The keyboard-accessible
+lists show the same incoming and outgoing paths, with links to the
+exact source lines. Filter both views by relationship type.
+File roles
 appear when the analysis and diagram use the same commit. Each observed
 reference links to its exact source line. Documentation links are labeled
 separately from imports. The diagram reports the number of scanned files
-and marks partial results.
+and marks partial results. The map links to the bundled dependencies'
+license notices and corresponding source.
 
 Repository details with verified `SKILL.md` metadata show an Agent skills
 section. Each entry shows its purpose in the selected catalog language and

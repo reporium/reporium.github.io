@@ -179,7 +179,10 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
       assert.ok(detail.includes(messages[locale].graphReexport));
       assert.ok(detail.includes(messages[locale].graphLink));
       assert.ok(detail.includes(messages[locale].graphConfig));
-      assert.match(detail, /data-panel="g\d+" data-panel-scope="folder" data-selected/);
+      assert.match(detail, /data-panel="f\d+" data-panel-scope="file" data-selected/);
+      assert.match(detail, /\bdata-file-network(?:\s|="")/);
+      assert.match(detail, /data-network-mode="all"/);
+      assert.match(detail, /href="\/file-graph-notices\.txt"/);
       assert.match(detail, /data-scope="folder" data-inspect="g\d+"/);
       assert.match(detail, /data-scope="file" data-inspect="f\d+"/);
       assert.match(detail, /class="graph-direction-arrow" aria-hidden="true"/);

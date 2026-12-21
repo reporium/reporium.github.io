@@ -8,6 +8,8 @@ export const fileGraphMessages = {
     filesInFolder: '연결된 파일 {count}개', folderContents: '이 폴더의 연결된 파일', rootFolder: '저장소 루트',
     folder: '선택한 폴더', foldersOutgoing: '이 폴더가 참조하는 폴더', foldersIncoming: '이 폴더를 참조하는 폴더',
     folderInternal: '폴더 내부 참조 {count}건', relationshipFilter: '연결 유형', allKinds: '모든 유형',
+    networkScope: '지도에 표시할 연결', nearSelection: '선택 주변', allConnections: '전체 연결',
+    fitNetwork: '화면 맞춤', notices: '그래프 라이선스',
   },
   en: {
     selected: 'Selected file', outgoing: 'Referenced by this file', incoming: 'Files referencing this file',
@@ -18,5 +20,7 @@ export const fileGraphMessages = {
     filesInFolder: '{count} connected files', folderContents: 'Connected files in this folder', rootFolder: 'Repository root',
     folder: 'Selected folder', foldersOutgoing: 'Referenced by this folder', foldersIncoming: 'Folders referencing this folder',
     folderInternal: '{count} references within this folder', relationshipFilter: 'Relationship type', allKinds: 'All types',
+    networkScope: 'Connections shown on the map', nearSelection: 'Around selection', allConnections: 'All connections',
+    fitNetwork: 'Fit to view', notices: 'Graph licenses',
   },
 } as const;

@@ -13,6 +13,11 @@ function enableFileExplorer(board: HTMLElement) {
   let selected = board.dataset.default!;
   let matches: HTMLElement[] = [];
   let active = -1;
+  let updateNetwork: ((id: string, kind: string) => void) | undefined;
+
+  function syncNetwork() {
+    updateNetwork?.(selected, filter?.value ?? '');
+  }
 
   function filterReferences(panel: HTMLElement) {
     for (const section of panel.querySelectorAll<HTMLElement>('[data-direction]')) {
@@ -32,7 +37,7 @@ function enableFileExplorer(board: HTMLElement) {
     }
   }
 
-  function choosePanel(id: string, moveFocus = false) {
+  function choosePanel(id: string, moveFocus = false, writeFragment = moveFocus) {
     const next = panels.get(id);
     if (!next) return;
     panels.get(selected)?.removeAttribute('data-selected');
@@ -48,10 +53,12 @@ function enableFileExplorer(board: HTMLElement) {
       }
     }
     filterReferences(next);
-    if (moveFocus) {
-      history.replaceState(history.state, '', prefix + id);
-      next.querySelector<HTMLElement>('h3')?.focus();
+    for (const label of board.querySelectorAll<HTMLElement>('[data-network-direction]')) {
+      label.textContent = next.dataset.panelScope === 'folder' ? label.dataset.folder! : label.dataset.file!;
     }
+    syncNetwork();
+    if (writeFragment) history.replaceState(history.state, '', prefix + id);
+    if (moveFocus) next.querySelector<HTMLElement>('h3')?.focus();
   }
 
   function closeSearch() {
@@ -87,7 +94,10 @@ function enableFileExplorer(board: HTMLElement) {
     event.preventDefault();
     choosePanel(link.dataset.inspect!, true);
   });
-  filter?.addEventListener('change', () => filterReferences(panels.get(selected)!));
+  filter?.addEventListener('change', () => {
+    filterReferences(panels.get(selected)!);
+    syncNetwork();
+  });
   search.addEventListener('input', updateMatches);
   search.addEventListener('focus', updateMatches);
   search.addEventListener('click', () => { if (popup.hidden) updateMatches(); });
@@ -129,6 +139,22 @@ function enableFileExplorer(board: HTMLElement) {
   choosePanel(selected);
   followFragment();
   window.addEventListener('hashchange', followFragment);
+
+  function loadNetwork() {
+    void import('./file-network').then(({ enableNetwork }) => {
+      updateNetwork = enableNetwork(board, id => choosePanel(id, false, true));
+      syncNetwork();
+    }).catch(() => { board.querySelector<HTMLElement>('[data-file-network]')!.hidden = true; });
+  }
+  if (typeof IntersectionObserver === 'undefined') loadNetwork();
+  else {
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadNetwork();
+    }, { rootMargin: '240px' });
+    observer.observe(board);
+  }
 }
 
 for (const board of document.querySelectorAll<HTMLElement>('[data-file-explorer]')) enableFileExplorer(board);

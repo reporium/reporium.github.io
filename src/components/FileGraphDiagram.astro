@@ -2,6 +2,7 @@
 import type { FileGraph, FileRelation, FileRelationKind, RepositoryAnalysis } from '../lib/catalog';
 import { graphFileRoles } from '../lib/file-graph-analysis';
 import { folderRelationships } from '../lib/file-graph-layout';
+import type { FileNetwork } from '../lib/file-network';
 import { fileGraphMessages } from '../lib/file-graph-messages';
 import { messages, number, type Locale } from '../lib/i18n';
 import '../styles/file-graph.css';
@@ -45,7 +46,7 @@ const files: Selection[] = [...fileItems.values()].map((item) => ({
 }));
 const foldersModel = folderRelationships(graph.edges);
 const folderItems = new Map(foldersModel.folders.map(({ id, path }) => [path, { id, path }]));
-const folders: Selection[] = foldersModel.links.length === 0 ? [] : foldersModel.folders.map((folder) => ({
+const folders: Selection[] = foldersModel.folders.map((folder) => ({
   id: folder.id, path: folder.path, scope: 'folder', internal: folder.internal.length,
   members: folder.files.map((path) => fileItems.get(path)!),
   incoming: foldersModel.links.filter((link) => link.target === folder.path)
@@ -60,7 +61,7 @@ const hub = (items: Selection[]) => [...items].sort((a, b) =>
   || a.path.localeCompare(b.path, 'en'))[0];
 const folderHub = hub(folders);
 const fileHub = hub(files);
-const initial = folderHub ?? fileHub;
+const initial = fileHub;
 const items = [...folders, ...files];
 const kinds = [...new Set(graph.edges.map((edge) => edge.kind))];
 const name = (item: Item) => item.path || copy.rootFolder;
@@ -70,6 +71,15 @@ const folderUrl = (path: string) => `${repositoryUrl}/tree/${graph.sourceCommit}
 const lineUrl = (reference: FileRelation) => fileUrl(reference.source) + '#L' + reference.line;
 const countLabel = (label: string, count: number) => label.replace('{count}', number(count, locale));
 const fragment = (item: Item) => `#graph-file-${item.id}`;
+const network: FileNetwork = {
+  folders: foldersModel.folders.map(folder => ({ id: folder.id, label: folder.path || copy.rootFolder })),
+  files: foldersModel.folders.flatMap(folder => folder.files.map(path => ({
+    id: fileItems.get(path)!.id, path, parent: folder.id,
+  }))),
+  references: graph.edges.map(edge => ({
+    source: fileItems.get(edge.source)!.id, target: fileItems.get(edge.target)!.id, kind: edge.kind,
+  })),
+};
 ---
 <section class="file-graph" aria-labelledby="file-graph-heading">
   <header class="graph-header">
@@ -113,6 +123,21 @@ const fragment = (item: Item) => `#graph-file-${item.id}`;
           </select>
         </label>}
       </div>
+      <figure class="file-network" data-file-network data-network={JSON.stringify(network)} hidden>
+        <div class="network-toolbar">
+          <div class="network-modes" role="group" aria-label={copy.networkScope}>
+            <button type="button" data-network-mode="focus" aria-pressed="true">{copy.nearSelection}</button>
+            <button type="button" data-network-mode="all" aria-pressed="false">{copy.allConnections}</button>
+          </div>
+          <button type="button" class="network-fit" data-network-fit>{copy.fitNetwork}</button>
+        </div>
+        <div class="network-viewport" data-network-viewport aria-hidden="true"></div>
+        <figcaption class="network-legend">
+          <span data-network-direction="incoming" data-file={copy.incoming} data-folder={copy.foldersIncoming}>{copy.incoming}</span>
+          <span data-network-direction="outgoing" data-file={copy.outgoing} data-folder={copy.foldersOutgoing}>{copy.outgoing}</span>
+          <a href="/file-graph-notices.txt">{copy.notices}</a>
+        </figcaption>
+      </figure>
       <div class="graph-workspace" aria-describedby="file-graph-direction">
         {items.map((item) => (
           <article class:list={['file-panel', { 'folder-panel': item.scope === 'folder' }]}
