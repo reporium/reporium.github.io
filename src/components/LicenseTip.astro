@@ -14,86 +14,207 @@ interface Props {
 
 const { id, license, locale, repositoryUrl, review } = Astro.props;
 const panelId = `license-${id}`;
+const titleId = `${panelId}-title`;
 const labels = licenseMessages[locale];
 const info = licenseGuide(license, locale);
 const source = review && `${repositoryUrl}/blob/${review.sourceCommit}/${encodeURIComponent(review.path)}`;
-const commercial = !review ? info.commercial
-  : review.commercial === 'conditions' ? labels.permitted
-    : review.commercial === 'restricted' ? labels.restricted : labels.unknown;
+const status = review?.commercial ?? (info.source ? 'conditions' : 'review');
+const commercial = status === 'conditions' ? labels.permitted
+  : status === 'restricted' ? labels.restricted : labels.unknown;
 ---
 <div class="license-tip" data-license-tip>
-  <button type="button" class="badge" popovertarget={panelId} data-license-disclosure="true">
+  <button type="button" class="badge license-trigger" popovertarget={panelId} data-license-disclosure="true">
     {license ?? messages[locale].unknownLicense}
-    <span class="license-info" aria-hidden="true">?</span>
+    <span class="license-info" aria-hidden="true">i</span>
     <span class="visually-hidden">· {labels.guide}</span>
   </button>
-  <div class="license-terms" id={panelId} popover="auto" data-license-panel>
-    <dl>
-      <div>
+  <div class="license-terms" id={panelId} popover="auto" role="dialog" aria-labelledby={titleId} data-license-panel>
+    <div class="license-header">
+      <p id={titleId}>{license ?? labels.guide}{license && <span class="visually-hidden"> · {labels.guide}</span>}</p>
+      <button type="button" class="license-close" popovertarget={panelId} popovertargetaction="hide" aria-label={labels.close} data-license-close>
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+    <div class="license-content" data-license-content>
+      <dl class="license-status" data-status={status}>
         <dt>{labels.commercial}</dt>
         <dd>{commercial}</dd>
-      </div>
-    </dl>
-    {review && source ? (
-      <>
-        <p class="license-basis">{labels.reviewed}</p>
-        <ul class="license-clauses">
-          {review.clauses.map(clause => (
-            <li>
-              {clause.text[locale]}
-              <NewTabLink href={`${source}#L${clause.start}${clause.end > clause.start ? `-L${clause.end}` : ''}`}>
-                {labels.clauseLines.replace('{lines}', clause.start === clause.end ? String(clause.start) : `${clause.start}–${clause.end}`)}
-              </NewTabLink>
-            </li>
-          ))}
-        </ul>
-      </>
-    ) : (
-      <p>{info.source && <strong>{labels.standard} · </strong>}{info.conditions}</p>
-    )}
+      </dl>
+      {review && source ? (
+        <>
+          <p class="license-basis">{labels.reviewed}</p>
+          <ul class="license-clauses">
+            {review.clauses.map(clause => (
+              <li>
+                <p>{clause.text[locale]}</p>
+                <NewTabLink href={`${source}#L${clause.start}${clause.end > clause.start ? `-L${clause.end}` : ''}`}>
+                  {labels.clauseLines.replace('{lines}', clause.start === clause.end ? String(clause.start) : `${clause.start}–${clause.end}`)}
+                  <span aria-hidden="true">↗</span>
+                </NewTabLink>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          {info.source && <p class="license-basis">{labels.standard}</p>}
+          <p class="license-note">{info.conditions}</p>
+        </>
+      )}
+    </div>
     <div class="license-sources">
-      {source ? <NewTabLink href={source}>{labels.source}</NewTabLink>
+      {source ? <NewTabLink href={source}>{labels.source}<span aria-hidden="true">↗</span></NewTabLink>
         : <>{info.source && <a data-standard-license href={info.source}>{labels.source}</a>}
-          <NewTabLink href={repositoryUrl}>{labels.repository}</NewTabLink></>}
+          <NewTabLink href={repositoryUrl}>{labels.repository}<span aria-hidden="true">↗</span></NewTabLink></>}
     </div>
   </div>
 </div>
 
 <style>
-  .license-tip button { border: 0; cursor: pointer; }
-  .license-tip button:is(:hover, :has(+ :popover-open)) { background: var(--surface-raised); }
-  .license-info {
-    display: inline-grid; place-items: center; inline-size: 1.1rem; block-size: 1.1rem;
-    border: 1px solid currentColor; border-radius: 50%; font: 700 .7rem/1 var(--mono);
+  .license-trigger {
+    border: 1px solid transparent;
+    border-radius: .35rem;
+    cursor: pointer;
   }
+  .license-trigger:is(:hover, :has(+ :popover-open)) { border-color: var(--accent); }
+
+  .license-info {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: .92rem;
+    block-size: .92rem;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font: 700 .67rem/1 var(--sans);
+  }
+
   .license-terms {
     position: fixed;
-    inline-size: var(--license-width, min(18rem, calc(100% - 1.5rem)));
-    max-block-size: min(15rem, var(--license-space, calc(100% - 1.5rem)));
-    overflow: auto;
-    overscroll-behavior: contain;
-    overflow-wrap: anywhere;
-    padding: .65rem .8rem;
-    border: 1px solid var(--line);
-    border-radius: .6rem;
-    background: var(--surface-raised);
-    box-shadow: 0 .55rem 1.4rem rgb(0 0 0 / 26%);
+    inline-size: 22rem;
+    max-inline-size: var(--license-width, calc(100% - 1.5rem));
+    max-block-size: min(24rem, var(--license-space, calc(100% - 1.5rem)));
+    padding: 0;
+    overflow: visible;
+    border: 1px solid var(--control-line);
+    border-radius: .85rem;
+    background: var(--surface);
+    box-shadow: 0 .85rem 2.2rem rgb(0 0 0 / 28%);
     color: var(--text-muted);
-    font-size: .81rem;
-    line-height: 1.5;
+    font: .875rem/1.5 var(--sans);
+    overflow-wrap: anywhere;
   }
+  .license-terms:popover-open { display: flex; flex-direction: column; }
+  .license-terms::backdrop { pointer-events: auto; }
+  .license-terms[data-placement="bottom"]::backdrop { background: rgb(5 7 16 / 42%); }
+
   .license-terms[data-placement] {
     inset: var(--license-edge) auto auto var(--license-left);
     margin: 0;
   }
-  .license-terms[data-placement="above"] { translate: 0 -100%; }
-  .license-terms dl { margin: 0; }
-  .license-terms dt { color: var(--text); font-weight: 700; }
-  .license-terms dd { margin: 0; }
-  .license-terms p { margin: .55rem 0; }
-  .license-terms .license-basis { margin-block-end: .25rem; font-size: .74rem; }
-  .license-clauses { display: grid; gap: .38rem; margin: 0 0 .6rem; padding-inline-start: 1rem; }
-  .license-clauses a { display: inline-block; font-size: .74rem; }
-  .license-sources { display: flex; flex-wrap: wrap; gap: .25rem .85rem; }
-  @supports not selector(:popover-open) { .license-terms { display: none; } }
+  .license-terms[data-placement="bottom"] { border-radius: 1rem; }
+  .license-terms:is([data-placement="above"], [data-placement="bottom"]) { translate: 0 -100%; }
+  .license-terms:is([data-placement="below"], [data-placement="above"])::before {
+    position: absolute;
+    inset-inline-start: var(--license-notch);
+    inset-block-start: -5px;
+    inline-size: 9px;
+    block-size: 9px;
+    translate: -50%;
+    rotate: 45deg;
+    border: solid var(--control-line);
+    border-width: 1px 0 0 1px;
+    background: var(--surface);
+    pointer-events: none;
+    content: "";
+  }
+  .license-terms[data-placement="above"]::before {
+    inset-block: auto -5px;
+    rotate: 225deg;
+  }
+
+  .license-header,
+  .license-sources {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: .3rem .8rem;
+    padding: .5rem .9rem;
+  }
+  .license-header {
+    justify-content: space-between;
+    border-block-end: 1px solid var(--line);
+    color: var(--text);
+    font-size: .98rem;
+    font-weight: 700;
+  }
+  .license-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: .45rem;
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font: 1.3rem/1 var(--sans);
+    cursor: pointer;
+  }
+  .license-close:hover { background: var(--accent-subtle); color: var(--text); }
+  [data-placement="bottom"] .license-close { inline-size: 2.75rem; block-size: 2.75rem; }
+
+  .license-content {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: .65rem .9rem;
+  }
+  .license-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .15rem .65rem;
+    padding: .45rem .6rem;
+    border-radius: .45rem;
+    background: var(--surface-subtle);
+    font-size: .8rem;
+  }
+  .license-status dd { margin: 0; color: var(--text); font-weight: 680; }
+  .license-status[data-status="conditions"] dd { color: var(--growth-up); }
+  .license-status[data-status="restricted"] dd { color: var(--amber); }
+  .license-basis { margin-block: .7rem .2rem; font-size: .76rem; font-weight: 650; }
+  .license-note { margin-block-start: .45rem; }
+  .license-clauses { margin: 0; padding: 0; list-style: none; }
+  .license-clauses li { padding-block: .3rem; }
+  .license-clauses li + li { border-block-start: 1px solid var(--line-soft); }
+  .license-clauses p { color: var(--text); }
+
+  .license-terms a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .28rem;
+    color: var(--accent-strong);
+    text-underline-offset: .16em;
+  }
+  .license-clauses a {
+    min-block-size: 1.5rem;
+    margin-block-start: .15rem;
+    font-size: .75rem;
+  }
+  .license-sources {
+    flex-wrap: wrap;
+    border-block-start: 1px solid var(--line);
+    font-size: .8rem;
+    font-weight: 650;
+  }
+  .license-sources a { align-items: center; min-block-size: 1.7rem; }
+  [data-placement="bottom"] .license-sources a { min-block-size: 2.05rem; }
+
+  @supports not selector(:popover-open) {
+    .license-terms { display: none; }
+  }
 </style>

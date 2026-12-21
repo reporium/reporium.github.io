@@ -128,9 +128,11 @@ Gaps between observed dates stay empty. The daily table exposes recorded counts,
 the change labels compare the first and last recorded days in the window.
 
 On ranking, catalog, archive and detail pages, select a license badge to
-open a compact popover beside it. Tap outside the popover or press Escape
-to close it. Local Ollama summarizes key conditions from the repository's
-commit-pinned root license in both languages. Each condition links to its
+open the terms beside it on desktop or in a compact bottom panel on mobile.
+The summary scrolls independently when space is limited, with the close
+button and original license link kept in view. Local Ollama summarizes key
+conditions from the repository's commit-pinned root license in both
+languages. Each condition links to its
 supporting lines. Commercial-use labels use recognized, agreeing license
 identifiers. A standard license guide is available while a repository
 summary is pending, and uncertain terms link to the upstream repository.

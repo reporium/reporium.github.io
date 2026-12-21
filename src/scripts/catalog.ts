@@ -317,7 +317,7 @@ function initializeCatalog(root: HTMLElement, signal: AbortSignal) {
 }
 
 const stableFocusAttributes = [
-  'id', 'name', 'data-remove-filter', 'data-license-disclosure', 'data-load-more',
+  'id', 'name', 'data-remove-filter', 'data-license-disclosure', 'data-license-close', 'data-load-more',
   'data-reset', 'aria-controls',
 ];
 

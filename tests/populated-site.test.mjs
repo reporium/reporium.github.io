@@ -134,13 +134,16 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.match(enDetail, /id="analysis-heading" tabindex="-1">Repository overview<\/h2>/);
     assert.match(koDetail, /id="skills-heading" tabindex="-1"[^>]*>에이전트 스킬<\/h2>/);
     assert.match(enDetail, /id="skills-heading" tabindex="-1"[^>]*>Agent skills<\/h2>/);
-    assert.match(koDetail, /<div[^>]*popover="auto" data-license-panel[^>]*>[\s\S]*?상업적 사용[\s\S]*?조건을 지키면 가능/);
-    assert.match(enDetail, /<div[^>]*popover="auto" data-license-panel[^>]*>[\s\S]*?Commercial use[\s\S]*?Permitted under the terms/);
+    assert.match(koDetail, /<div[^>]*data-license-panel[^>]*>[\s\S]*?상업적 사용[\s\S]*?조건을 지키면 가능/);
+    assert.match(enDetail, /<div[^>]*data-license-panel[^>]*>[\s\S]*?Commercial use[\s\S]*?Permitted under the terms/);
     for (const page of [koDetail, enDetail, enIndex, koIndex]) {
       const targets = Array.from(page.matchAll(/<button[^>]*popovertarget="([^"]+)" data-license-disclosure="true"/g), (match) => match[1]);
-      const panels = Array.from(page.matchAll(/<div[^>]*id="([^"]+)" popover="auto" data-license-panel/g), (match) => match[1]);
+      const panels = Array.from(page.matchAll(/<div[^>]*id="([^"]+)" popover="auto" role="dialog" aria-labelledby="([^"]+)" data-license-panel/g));
+      const closeButtons = Array.from(page.matchAll(/<button[^>]*popovertarget="([^"]+)" popovertargetaction="hide" aria-label="[^"]+" data-license-close/g), (match) => match[1]);
       assert.ok(targets.length);
-      assert.deepEqual(targets, panels);
+      assert.deepEqual(targets, panels.map((match) => match[1]));
+      assert.deepEqual(targets, closeButtons);
+      for (const [, , titleId] of panels) assert.ok(page.includes(`id="${titleId}"`));
       assert.equal(new Set(targets).size, targets.length);
     }
     assert.ok(enDetail.includes(`href="https://github.com/example/.github/blob/${graphCommit}/LICENSE#L8-L10"`));
