@@ -21,7 +21,7 @@ export type RepositoryOverview = { summary: LocalizedText; observedAt: string };
 const relationKinds = ["import", "reexport", "include", "module", "link", "config"] as const;
 export type FileRelationKind = (typeof relationKinds)[number];
 export type FileRelation = { source: string; target: string; kind: FileRelationKind; line: number };
-export type AgentSkill = { name: string; path: string; description: string };
+export type AgentSkill = { name: string; path: string; description: string; summary?: LocalizedText };
 export type FileGraph = { sourceCommit: string; filesScanned: number; partial: boolean; edges: FileRelation[]; skills?: AgentSkill[] };
 
 export type Repository = {
@@ -307,7 +307,7 @@ function parseFileGraph(value: unknown, path: string): FileGraph {
     const paths = new Set<string>();
     graph.skills = array(fields.skills, `${path}.skills`, 3).map((item, index) => {
       const key = `${path}.skills[${index}]`;
-      const entry = object(item, key, ["path", "name", "description"]);
+      const entry = object(item, key, ["path", "name", "description"], ["summary"]);
       const name = identifier(entry.name, `${key}.name`, 64, SKILL_NAME);
       const file = graphPath(entry.path, `${key}.path`);
       const description = plainText(entry.description, `${key}.description`, 1000);
@@ -320,7 +320,11 @@ function parseFileGraph(value: unknown, path: string): FileGraph {
         return invalid(`${key}.description`, "a safe plain-text skill description");
       }
       paths.add(file);
-      return { path: file, name, description };
+      const skill: AgentSkill = { path: file, name, description };
+      if (Object.hasOwn(entry, "summary")) {
+        skill.summary = localizedText(entry.summary, `${key}.summary`, 300);
+      }
+      return skill;
     });
   }
   return graph;

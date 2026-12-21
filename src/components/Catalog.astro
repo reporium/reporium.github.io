@@ -271,7 +271,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
               const summary = catalogSummary(repository, locale);
               const highlights = catalogHighlights(analysis, locale, summary);
               const skills = repository.fileGraph?.skills ?? [];
-              const firstSkill = skills[0];
+              const firstSkill = skills.find((skill) => skill.summary) ?? skills[0];
               const entry = sourceEntries.get(id);
               const sourceRank = entry?.position;
               const periodChange = rankChange(sourceRank, entry?.previousPosition, calendarComparison);
@@ -296,7 +296,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                     analysis?.features?.en, analysis?.features?.ko,
                     analysis?.architecture?.en, analysis?.architecture?.ko,
                     ...catalogFileSearchPaths(repository.fileGraph), ...repositoryTopics, ...keywords,
-                    ...skills.flatMap(({ name, description }) => [name, description]),
+                    ...skills.flatMap(({ name, description, summary }) => [name, description, summary?.ko, summary?.en]),
                   ].filter(Boolean).join(' ')}
                   data-subjects={repositorySubjects.join(' ')}
                   data-language={language ?? ''}
@@ -329,7 +329,7 @@ function rankChange(current: number | undefined, baseline: number | null | undef
                       <dl class="repository-highlights">
                         {firstSkill && <div>
                           <dt><a href={`${path}#skills-heading`}>{t.agentSkills} · <code>{firstSkill.name}</code></a></dt>
-                          <dd class="skill-preview" dir="auto">{firstSkill.description}</dd>
+                          <dd class="skill-preview" dir="auto">{firstSkill.summary?.[locale] ?? firstSkill.description}</dd>
                         </div>}
                         {highlights.map(({ field, text }) => (
                           <div>

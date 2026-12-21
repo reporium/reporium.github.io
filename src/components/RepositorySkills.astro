@@ -21,7 +21,8 @@ const t = messages[locale];
     {skills.map((skill) => (
       <li>
         <h3><code>{skill.name}</code></h3>
-        <p dir="auto">{skill.description}</p>
+        <p dir="auto">{skill.summary?.[locale] ?? skill.description}</p>
+        {!skill.summary && <p class="muted skill-original">{t.agentSkillOriginal}</p>}
         <NewTabLink href={`${repositoryUrl}/blob/${sourceCommit}/${skill.path.split('/').map(encodeURIComponent).join('/')}`}>
           {t.agentSkillSource} <code>{skill.path}</code>
         </NewTabLink>
@@ -35,5 +36,6 @@ const t = messages[locale];
   .skills-list { display: grid; gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
   .skills-list li { border-block-start: 1px solid var(--line); padding-block-start: .75rem; }
   .skills-list h3, .skills-list p { margin: 0 0 .35rem; }
+  .skill-original { font-size: .85rem; }
   .skills-list a { font-size: .85rem; overflow-wrap: anywhere; }
 </style>

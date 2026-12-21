@@ -33,7 +33,10 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
         { source: 'docs/guide.md', target: '.github/workflows/ci.yml', kind: 'link', line: 13 },
         { source: 'tsconfig.json', target: 'src/app.ts', kind: 'config', line: 3 },
       ],
-      skills: [{ name: 'formatter', path: '.agents/skills/formatter/SKILL.md', description: 'Formats source before a review.' }],
+      skills: [{
+        name: 'formatter', path: '.agents/skills/formatter/SKILL.md', description: 'Formats source before a review.',
+        summary: { ko: '검토하기 전에 소스 파일을 정리합니다.', en: 'Formats source files for review.' },
+      }],
     };
     const repository = {
       id: 'fixture-one',
@@ -112,6 +115,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     const koBrief = await readFile(join(app, 'dist/repositories/example/brief-overview/index.html'), 'utf8');
     const enMetadata = await readFile(join(app, 'dist/en/repositories/example/metadata-only/index.html'), 'utf8');
     const enIndex = await readFile(join(app, 'dist/en/repositories/index.html'), 'utf8');
+    const koIndex = await readFile(join(app, 'dist/repositories/index.html'), 'utf8');
     assert.match(koDetail, /id="analysis-heading" tabindex="-1">저장소 소개<\/h2>/);
     assert.match(enDetail, /id="analysis-heading" tabindex="-1">Repository overview<\/h2>/);
     assert.match(koDetail, /id="skills-heading" tabindex="-1"[^>]*>에이전트 스킬<\/h2>/);
@@ -120,7 +124,8 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.match(enBrief, /id="skills-heading"/);
     assert.ok(koBrief.includes(messages.ko.agentSkillsPending));
     assert.match(enIndex, /href="\/en\/repositories\/example\/~\.github\/#skills-heading"/);
-    assert.match(enIndex, /class="skill-preview"[^>]*>Formats source before a review\.<\/dd>/);
+    assert.match(koIndex, /class="skill-preview"[^>]*>검토하기 전에 소스 파일을 정리합니다\.<\/dd>/);
+    assert.match(enIndex, /class="skill-preview"[^>]*>Formats source files for review\.<\/dd>/);
     assert.match(koDetail, /<p class="analysis-lead">검증용 분석입니다\.<\/p>/);
     assert.match(koDetail, /<meta name="description" content="검증용 분석입니다\."/);
     assert.match(koDetail, /<p>정적 생성 구조입니다\.<\/p>/);
@@ -138,7 +143,7 @@ test('an external catalog builds both languages and packages GitHub dotfile repo
     assert.doesNotMatch(koDetail, /분석에 사용한 파일|analysis-files-heading|source-tree/);
     assert.doesNotMatch(enDetail, /Files used in this analysis|analysis-files-heading|source-tree/);
     for (const [detail, locale] of [[koDetail, 'ko'], [enDetail, 'en']]) {
-      assert.match(detail, /Formats source before a review\./);
+      assert.match(detail, locale === 'ko' ? /검토하기 전에 소스 파일을 정리합니다\./ : /Formats source files for review\./);
       assert.ok(detail.includes(`href="https://github.com/example/.github/blob/${graphCommit}/.agents/skills/formatter/SKILL.md"`));
       assert.ok(detail.includes(`id="new-tab-description" hidden>${messages[locale].opensInNewTab}</span>`));
       const sourceLinks = [...detail.matchAll(/<a\b[^>]*href="https:\/\/github\.com\/example\/\.github(?:\/[^"]*)?"[^>]*>/g)];
